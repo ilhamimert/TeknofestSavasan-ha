@@ -4,6 +4,7 @@
 Çalıştır: python -m yki.main            (q veya ESC ile çıkılır)
           python -m yki.main --frames 30 --no-window   (pencere açmadan deneme)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,7 +59,9 @@ def run(cfg: Config, max_frames: int | None = None, show: bool = True) -> int:
             last_tick = now
             drawn += 1
             if show:
-                view = overlay.draw_status(overlay.draw_tracks(record_frame, tracks), state, command, fps)
+                view = overlay.draw_status(
+                    overlay.draw_tracks(record_frame, tracks), state, command, fps
+                )
                 cv2.imshow(cfg.yki.window_name, view)
                 delay_ms = max(1, int((min_period - (time.perf_counter() - now)) * 1000))
                 if cv2.waitKey(delay_ms) & 0xFF in QUIT_KEYS:

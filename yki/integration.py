@@ -4,6 +4,7 @@
 gerçek çağrılarla (yolo_data.detect -> tracking.update -> ...) değiştirilecek.
 Fonksiyon imzaları sabit kalsın ki arayüz kodu bozulmasın.
 """
+
 from __future__ import annotations
 
 import math
@@ -31,7 +32,11 @@ class FrameSource:
         self.shape: FrameShape = (camera_cfg.height_px, camera_cfg.width_px)
         self._capture = None
         if yki_cfg.video_source:
-            source = int(yki_cfg.video_source) if yki_cfg.video_source.isdigit() else yki_cfg.video_source
+            source = (
+                int(yki_cfg.video_source)
+                if yki_cfg.video_source.isdigit()
+                else yki_cfg.video_source
+            )
             self._capture = cv2.VideoCapture(source)
             if not self._capture.isOpened():
                 raise RuntimeError(f"Video kaynağı açılamadı: {yki_cfg.video_source!r}")
@@ -67,12 +72,16 @@ def get_tracks(timestamp: float, shape: FrameShape) -> list[Track]:
     """SAHTE: tracking.update çıktısı yerine iki hareketli kutu."""
     height, width = shape
     tracks = []
-    for track_id, (phase, box_w, box_h) in enumerate([(0.0, 0.16, 0.08), (2.1, 0.09, 0.05)], start=1):
+    for track_id, (phase, box_w, box_h) in enumerate(
+        [(0.0, 0.16, 0.08), (2.1, 0.09, 0.05)], start=1
+    ):
         cx = width / 2 + 0.28 * width * math.cos(timestamp * 0.6 + phase)
         cy = height / 2 + 0.2 * height * math.sin(timestamp * 0.9 + phase)
         w, h = box_w * width, box_h * height
         bbox = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
-        tracks.append(Track(track_id, bbox, conf=0.9 - 0.1 * track_id, class_id=0, timestamp=timestamp))
+        tracks.append(
+            Track(track_id, bbox, conf=0.9 - 0.1 * track_id, class_id=0, timestamp=timestamp)
+        )
     return tracks
 
 

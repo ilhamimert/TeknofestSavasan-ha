@@ -28,6 +28,15 @@ python -m common.env_check                            # ortamı doğrula, çıkt
 pytest                                                # tüm smoke testler
 ```
 
+## Geliştirme
+
+```bash
+pip install -r requirements-dev.txt
+ruff check . && ruff format --check . && mypy && pytest --cov   # PR öncesi hepsi temiz olmalı
+```
+
+Araç ayarları `pyproject.toml`'da (ruff, mypy strict, coverage eşiği %80).
+
 Sorun çıkarsa: [docs/setup.md](docs/setup.md) (CPU/CUDA farkı, `filterpy`/NumPy notu).
 
 ## Git kuralları

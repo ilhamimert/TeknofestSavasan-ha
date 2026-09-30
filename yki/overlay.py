@@ -5,9 +5,10 @@
   (draw_lock_rect, draw_server_clock). Şartname başka çizim/işlem istemiyor.
 - Operatör ekranı: kayıt karesinin üstüne izler ve durum yazısı eklenir (draw_tracks, draw_status).
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import cv2
 import numpy as np
@@ -32,7 +33,7 @@ def draw_lock_rect(frame: np.ndarray, lock: LockStatus, cfg: LockConfig) -> np.n
 def draw_server_clock(frame: np.ndarray, server_time_ms: int) -> np.ndarray:
     """Sağ üste ms hassasiyetinde sunucu saatini yazar."""
     out = frame.copy()
-    stamp = datetime.fromtimestamp(server_time_ms / 1000, tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+    stamp = datetime.fromtimestamp(server_time_ms / 1000, tz=UTC).strftime("%H:%M:%S.%f")[:-3]
     (text_w, text_h), _ = cv2.getTextSize(stamp, FONT, 0.6, 1)
     origin = (out.shape[1] - text_w - 8, text_h + 8)
     cv2.putText(out, stamp, origin, FONT, 0.6, WHITE, 1, cv2.LINE_AA)

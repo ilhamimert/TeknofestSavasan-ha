@@ -1,4 +1,5 @@
 """YOLO tespit ve veri seti — iskelet (Hafta 1). Sahibi doldurur."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

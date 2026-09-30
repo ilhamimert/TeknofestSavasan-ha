@@ -1,4 +1,5 @@
 """Smoke test: modül import edilebiliyor ve iskelet fonksiyonları sözleşmeye uyuyor."""
+
 from yolo_data import main as module_main
 
 

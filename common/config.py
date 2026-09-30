@@ -4,6 +4,7 @@
 
 Birim son ekleri: _px, _m, _mps, _s, _deg (derece sadece burada, mesajlar radyan).
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -11,7 +12,12 @@ import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, TypeVar
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
+
+_T = TypeVar("_T", bound="DataclassInstance")
 
 CONFIG_ENV_VAR = "SAVASAN_CONFIG"
 
@@ -33,7 +39,7 @@ class CameraConfig:
 
 @dataclass(frozen=True, slots=True)
 class LockConfig:
-    """Kilitlenme kuralları (şartname 6.1.4). Eşikler şartname değeri ya da önerilen güvenli değer."""
+    """Kilitlenme kuralları (şartname 6.1.4). Şartname değeri ya da önerilen güvenli değer."""
 
     min_target_fraction: float = 0.06  # şartname 0.05, %6+ öneriliyor (tolerans payı)
     strike_area_h_fraction: float = 0.50  # vuruş alanı: ekran genişliğinin ortadaki %50'si
@@ -125,7 +131,7 @@ class Config:
     yki: YkiConfig = field(default_factory=YkiConfig)
 
 
-def _merge(section: Any, overrides: dict[str, Any], path: str) -> Any:
+def _merge(section: _T, overrides: dict[str, Any], path: str) -> _T:
     """section'ın overrides uygulanmış kopyasını döndürür."""
     known = {f.name: f for f in dataclasses.fields(section)}
     changes: dict[str, Any] = {}
@@ -133,7 +139,7 @@ def _merge(section: Any, overrides: dict[str, Any], path: str) -> Any:
         if key not in known:
             raise ValueError(f"Bilinmeyen ayar: {path}{key}")
         current = getattr(section, key)
-        if dataclasses.is_dataclass(current):
+        if dataclasses.is_dataclass(current) and not isinstance(current, type):
             if not isinstance(value, dict):
                 raise ValueError(f"{path}{key} bir tablo olmalı")
             changes[key] = _merge(current, value, f"{path}{key}.")

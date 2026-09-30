@@ -32,7 +32,7 @@ Türler: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`.
 ## Pull Request
 
 1. `main`'den güncel branch aç, küçük ve tek amaçlı tut.
-2. `pytest` yerelde geçmeli; yeni işlev için test ekle.
+2. `ruff check .`, `ruff format --check .`, `mypy` ve `pytest --cov` yerelde temiz geçmeli; yeni işlev için test ekle.
 3. Kişisel dosyalar (`.pt`, `.onnx`, veri setleri, `.env`) commit'e girmemeli (`.gitignore` engeller).
 4. PR açıklamasında: ne değişti, nasıl test edildi. `common/` değişiyorsa herkesi etiketle.
 5. En az 1 onay sonrası **squash merge**.

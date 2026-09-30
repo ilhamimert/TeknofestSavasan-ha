@@ -1,4 +1,5 @@
 """ByteTrack takip — iskelet (Hafta 1). Sahibi doldurur."""
+
 from __future__ import annotations
 
 from common.messages import Detection, Track

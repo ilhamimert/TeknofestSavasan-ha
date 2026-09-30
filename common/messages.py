@@ -9,11 +9,12 @@ Kabuller:
 - Açılar radyan. Roll sağ kanat aşağı +, pitch burun yukarı +, yaw kuzeyden saat yönünde +.
 - Geçersiz alan ValueError fırlatır.
 """
+
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 BBox = tuple[float, float, float, float]  # x1, y1, x2, y2 [px]
 Vec3 = tuple[float, float, float]  # north, east, down
@@ -80,7 +81,7 @@ class Detection:
 
 @dataclass(frozen=True, slots=True)
 class Track:
-    """tracking -> state_est / yki. Detection gibi, ek olarak kareler arası sabit track_id (>= 0)."""
+    """tracking -> state_est / yki. Detection gibi, ek olarak sabit track_id (>= 0)."""
 
     track_id: int
     bbox: BBox
@@ -134,7 +135,7 @@ class TargetState:
         return math.dist((0.0, 0.0, 0.0), self.position_ned_m)
 
 
-class MissionPhase(str, Enum):
+class MissionPhase(StrEnum):
     """Görev akışı (şartname 6.1). Video ve telemetride hangi aşamada olunduğu görünmeli."""
 
     IDLE = "idle"
@@ -213,7 +214,9 @@ class LockStatus:
             _check_bbox(self.rect)
 
 
-MAX_ANGLE_RAD = math.radians(60.0)  # Angle modda yatış/dikilme limiti (drone bilgilendirme dokümanı)
+MAX_ANGLE_RAD = math.radians(
+    60.0
+)  # Angle modda yatış/dikilme limiti (drone bilgilendirme dokümanı)
 
 
 @dataclass(frozen=True, slots=True)

@@ -21,7 +21,7 @@ def test_toml_overrides_only_given_keys(tmp_path):
 def test_unknown_key_rejected(tmp_path):
     file = tmp_path / "c.toml"
     file.write_text("[guidance]\nkpp = 3\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="guidance.kpp"):
+    with pytest.raises(ValueError, match=r"guidance\.kpp"):
         load_config(file)
 
 

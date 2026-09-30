@@ -1,4 +1,5 @@
 """Smoke test: modül import edilebiliyor ve iskelet fonksiyonları sözleşmeye uyuyor."""
+
 from state_est import main as module_main
 
 

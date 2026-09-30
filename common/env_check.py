@@ -4,6 +4,7 @@ Sürümleri ve CUDA durumunu yazar, sentetik görüntüde küçük bir YOLO çı
 sürümleri tek blokta özetler. Model indirilemezse o adım ATLANDI olur, script çökmez.
 Bir paket import edilemezse çıkış kodu 1.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -12,8 +13,12 @@ import platform
 import sys
 import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 from common.config import load_config
+
+if TYPE_CHECKING:
+    from ultralytics.engine.results import Results
 
 # (ad, import adı, pip adı)
 PACKAGES: tuple[tuple[str, str, str], ...] = (
@@ -76,7 +81,7 @@ def check_yolo_inference(device: str) -> StepResult:
     try:
         import cv2
         import numpy as np
-        from ultralytics import YOLO
+        from ultralytics.models import YOLO
 
         rng = np.random.default_rng(0)
         size = SYNTHETIC_IMAGE_SIZE_PX
@@ -93,9 +98,12 @@ def check_yolo_inference(device: str) -> StepResult:
             "kontrol edin ya da dosyayı elle proje köküne koyun"
         )
         return StepResult("yolo", False, f"ATLANDI ({hint}) -> {_first_line(exc)}")
-    count = len(results[0].boxes)
+    boxes = cast("Results", next(iter(results))).boxes
+    count = 0 if boxes is None else len(boxes)
     return StepResult(
-        "yolo", True, f"{cfg.model_path} @ {device}: {count} tespit, {elapsed_ms:.0f} ms (sentetik görüntü)"
+        "yolo",
+        True,
+        f"{cfg.model_path} @ {device}: {count} tespit, {elapsed_ms:.0f} ms (sentetik görüntü)",
     )
 
 

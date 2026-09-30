@@ -17,7 +17,7 @@ def test_yolo_failure_is_reported_as_skipped_not_raised(monkeypatch):
     def broken_model(*_args, **_kwargs):
         raise ConnectionError("ag yok")
 
-    monkeypatch.setattr("ultralytics.YOLO", broken_model)
+    monkeypatch.setattr("ultralytics.models.YOLO", broken_model)
     result = env_check.check_yolo_inference("cpu")
     assert not result.ok
     assert result.detail.startswith("ATLANDI")
@@ -26,7 +26,9 @@ def test_yolo_failure_is_reported_as_skipped_not_raised(monkeypatch):
 
 def test_main_returns_zero_when_yolo_skipped(monkeypatch, capsys):
     monkeypatch.setattr(
-        env_check, "check_yolo_inference", lambda device: env_check.StepResult("yolo", False, "ATLANDI")
+        env_check,
+        "check_yolo_inference",
+        lambda device: env_check.StepResult("yolo", False, "ATLANDI"),
     )
     assert env_check.main() == 0
     assert "SÜRÜM ÖZETİ" in capsys.readouterr().out

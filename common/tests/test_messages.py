@@ -66,18 +66,20 @@ def test_target_state_covariance_shape_checked():
 
 
 def test_guidance_command_defaults_and_phase():
-    cmd = GuidanceCommand(timestamp=0.0, roll_rad=0.1, pitch_rad=0.0, yaw_rate_rps=0.2, throttle=0.5)
+    cmd = GuidanceCommand(
+        timestamp=0.0, roll_rad=0.1, pitch_rad=0.0, yaw_rate_rps=0.2, throttle=0.5
+    )
     assert cmd.phase is MissionPhase.IDLE
 
 
 @pytest.mark.parametrize(
     "fields",
     [
-        dict(roll_rad=math.radians(61), pitch_rad=0, yaw_rate_rps=0, throttle=0.5),
-        dict(roll_rad=0, pitch_rad=-math.radians(61), yaw_rate_rps=0, throttle=0.5),
-        dict(roll_rad=0, pitch_rad=0, yaw_rate_rps=0, throttle=1.2),
-        dict(roll_rad=math.nan, pitch_rad=0, yaw_rate_rps=0, throttle=0.5),
-        dict(roll_rad=0, pitch_rad=0, yaw_rate_rps=math.inf, throttle=0.5),
+        {"roll_rad": math.radians(61), "pitch_rad": 0, "yaw_rate_rps": 0, "throttle": 0.5},
+        {"roll_rad": 0, "pitch_rad": -math.radians(61), "yaw_rate_rps": 0, "throttle": 0.5},
+        {"roll_rad": 0, "pitch_rad": 0, "yaw_rate_rps": 0, "throttle": 1.2},
+        {"roll_rad": math.nan, "pitch_rad": 0, "yaw_rate_rps": 0, "throttle": 0.5},
+        {"roll_rad": 0, "pitch_rad": 0, "yaw_rate_rps": math.inf, "throttle": 0.5},
     ],
 )
 def test_invalid_guidance_command_rejected(fields):
