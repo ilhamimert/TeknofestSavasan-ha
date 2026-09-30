@@ -64,6 +64,13 @@ ayrıca bir şey kurmanız gerekmez. Ayrıntı: `docs/sartname-notlari.md`.
 ### `pymavlink`
 Drone kumandası CRSF/ELRS üzerinden; MAVLink kullanılacağı kesin değil. Haberleşme dokümanı gelene kadar pakette kalıyor.
 
+## Gizli anahtarlar (`.env`)
+
+API anahtarları (ör. NVIDIA Build) koda yazılmaz. `.env.example` dosyasını `.env` adıyla kopyalayıp doldurun;
+`.env` commit'lenmez (`.gitignore`). `common/tests/test_repo_hygiene.py`, sırların, model/veri dosyalarının ve
+büyük dosyaların yanlışlıkla Git'e girmesini yakalar. Bir anahtar sohbette ya da ekran görüntüsünde paylaşıldıysa
+sağlayıcı panelinden yenileyin. Görev yazılımı ve teslim paketi hiçbir anahtara ya da internete ihtiyaç duymaz.
+
 ## Doğrulama kaydı
 
 Bu kurulum, temiz ikinci bir venv'de `pip install -r requirements.txt` ile sıfırdan denendi:

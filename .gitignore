@@ -30,3 +30,7 @@ runs/
 .coverage
 htmlcov/
 coverage.xml
+
+# Gizli ayarlar (yalnızca örnek dosya commit'lenir)
+.env.*
+!.env.example
