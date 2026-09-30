@@ -43,4 +43,4 @@ Sorun çıkarsa: [docs/setup.md](docs/setup.md) (CPU/CUDA farkı, `filterpy`/Num
 - Tespit modeli: başlangıç olarak `yolo11s.pt` (`common/config.py`); karşılaştırma yapılmadı, `yolo_data` sahibi veri setiyle karar verir.
 - Mesajlar: `frozen` dataclass (değişmez), zaman damgası = saniye cinsinden UNIX epoch (`time.time()`).
 - Ayarlar: `common/config.py` içinde varsayılanlar; isteğe bağlı TOML ile ezilir.
-- `main` için PR zorunluluğu şu an **kural olarak** yazılı; GitHub branch protection ayarı repo sahibi tarafından ayrıca açılmalıdır (private repoda plana bağlı).
+- `main` için PR zorunluluğu şu an **ekip kuralı**. GitHub'ın branch protection özelliği ücretsiz planda private repoda açılamıyor (denendi, 403). Otomatik zorlama için repo sahibinin GitHub Pro'ya geçmesi gerekir (öğrenci paketiyle ücretsiz olabilir); o zamana kadar herkes doğrudan `main`'e push etmemeye dikkat eder.
