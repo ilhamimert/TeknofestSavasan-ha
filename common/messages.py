@@ -30,6 +30,11 @@ def _check_bbox(bbox: BBox) -> None:
         raise ValueError(f"bbox için x2>=x1 ve y2>=y1 gerekir, gelen: {bbox!r}")
 
 
+def _check_finite(name: str, value: float) -> None:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} sonlu bir sayı olmalı, gelen: {value}")
+
+
 def _check_conf(conf: float) -> None:
     if not 0.0 <= conf <= 1.0:
         raise ValueError(f"conf 0-1 arasında olmalı, gelen: {conf}")
@@ -62,6 +67,7 @@ class Detection:
     def __post_init__(self) -> None:
         _check_bbox(self.bbox)
         _check_conf(self.conf)
+        _check_finite("timestamp", self.timestamp)
 
     @property
     def center_px(self) -> tuple[float, float]:
@@ -87,6 +93,7 @@ class Track:
             raise ValueError(f"track_id >= 0 olmalı, gelen: {self.track_id}")
         _check_bbox(self.bbox)
         _check_conf(self.conf)
+        _check_finite("timestamp", self.timestamp)
 
     @property
     def center_px(self) -> tuple[float, float]:
@@ -117,6 +124,7 @@ class TargetState:
     def __post_init__(self) -> None:
         _check_vec3("position_ned_m", self.position_ned_m)
         _check_vec3("velocity_ned_mps", self.velocity_ned_mps)
+        _check_finite("timestamp", self.timestamp)
         cov = self.covariance
         if cov is not None and (len(cov) != COV_DIM or any(len(r) != COV_DIM for r in cov)):
             raise ValueError(f"covariance {COV_DIM}x{COV_DIM} olmalı")
@@ -158,6 +166,9 @@ class GuidanceCommand:
         missing = [name for name in needed if getattr(self, name) is None]
         if missing:
             raise ValueError(f"{self.mode.value} modunda eksik alan: {missing}")
+        _check_finite("timestamp", self.timestamp)
+        for name in needed:
+            _check_finite(name, getattr(self, name))
         if self.throttle is not None and not 0.0 <= self.throttle <= 1.0:
             raise ValueError(f"throttle 0-1 arasında olmalı, gelen: {self.throttle}")
 

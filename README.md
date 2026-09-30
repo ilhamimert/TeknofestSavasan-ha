@@ -39,6 +39,7 @@ Sorun çıkarsa: [docs/setup.md](docs/setup.md) (CPU/CUDA farkı, `filterpy`/Num
 ## Varsayılan kararlar (değiştirmek istersen PR aç)
 
 - Arayüz: **OpenCV penceresi** (Tkinter'dan hafif, video karesi çizmek için doğal seçim).
+- Tespit modeli: başlangıç olarak `yolo11s.pt` (`common/config.py`); karşılaştırma yapılmadı, `yolo_data` sahibi veri setiyle karar verir.
 - Mesajlar: `frozen` dataclass (değişmez), zaman damgası = saniye cinsinden UNIX epoch (`time.time()`).
 - Ayarlar: `common/config.py` içinde varsayılanlar; isteğe bağlı TOML ile ezilir.
 - `main` için PR zorunluluğu şu an **kural olarak** yazılı; GitHub branch protection ayarı repo sahibi tarafından ayrıca açılmalıdır (private repoda plana bağlı).

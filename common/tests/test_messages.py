@@ -1,4 +1,5 @@
 import dataclasses
+import math
 
 import pytest
 
@@ -66,3 +67,14 @@ def test_guidance_velocity_and_throttle_range():
         GuidanceCommand.attitude(
             timestamp=0.0, roll_rad=0, pitch_rad=0, yaw_rad=0, throttle=1.2
         )
+
+
+def test_nan_in_command_or_timestamp_rejected():
+    with pytest.raises(ValueError):
+        GuidanceCommand.attitude(
+            timestamp=0.0, roll_rad=math.nan, pitch_rad=0, yaw_rad=0, throttle=0.5
+        )
+    with pytest.raises(ValueError):
+        GuidanceCommand.velocity(timestamp=0.0, vn_mps=1.0, ve_mps=math.inf, vd_mps=0.0)
+    with pytest.raises(ValueError):
+        Detection(bbox=(0, 0, 1, 1), conf=0.5, class_id=0, timestamp=math.nan)
