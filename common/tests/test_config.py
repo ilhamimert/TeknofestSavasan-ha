@@ -41,11 +41,13 @@ def test_env_var_selects_file(tmp_path, monkeypatch):
     ("key", "value"),
     [
         ("measurement_noise_pos_m", 0.0),
-        ("process_noise_accel_mps2", -1.0),
+        ("quiet_accel_mps2", -1.0),
+        ("maneuver_accel_mps2", -1.0),
         ("gate_probability", 1.0),
         ("gate_probability", 0.0),
         ("max_consecutive_rejections", 0),
         ("max_prediction_age_s", float("nan")),
+        ("turn_rates_rps", [0.1, -0.2]),
     ],
 )
 def test_state_est_config_rejects_invalid_values(tmp_path, key, value):

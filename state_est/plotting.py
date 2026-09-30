@@ -14,6 +14,7 @@ from state_est.gnss_sim import Fault
 
 # Okabe-Ito renk körlüğü dostu palet
 _TRUTH, _RAW, _JUMP, _FILTER, _LOST = "#000000", "#999999", "#D55E00", "#0072B2", "#E69F00"
+_MODEL_COLORS = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#56B4E9", "#E69F00")
 
 
 def _stack(points: list[tuple[float, float, float]]) -> np.ndarray:
@@ -23,8 +24,8 @@ def _stack(points: list[tuple[float, float, float]]) -> np.ndarray:
 def plot_trace(name: str, records: list[SampleRecord], path: Path) -> None:
     """Üstten görünüm (kuzey-doğu) ve zamana göre konum hatasını PNG olarak yazar."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    figure = Figure(figsize=(10, 9), layout="constrained")
-    top, bottom = figure.subplots(2, 1, gridspec_kw={"height_ratios": [3, 2]})
+    figure = Figure(figsize=(10, 11), layout="constrained")
+    top, middle, bottom = figure.subplots(3, 1, gridspec_kw={"height_ratios": [3, 2, 1.5]})
 
     truth = _stack([r.truth_ned_m for r in records])
     measured = [r for r in records if r.measured_ned_m is not None]
@@ -46,7 +47,8 @@ def plot_trace(name: str, records: list[SampleRecord], path: Path) -> None:
     _legend(top, loc="lower left")
     top.grid(alpha=0.3)
 
-    _plot_error(bottom, records)
+    _plot_error(middle, records)
+    _plot_model_probabilities(bottom, records)
     figure.savefig(path, dpi=130)
 
 
@@ -75,10 +77,24 @@ def _plot_error(axis: Axes, records: list[SampleRecord]) -> None:
         axis.plot(*zip(*raw_err, strict=True), ".", color=_RAW, label="ham GNSS hatası")
     if est_err:
         axis.plot(*zip(*est_err, strict=True), "-", color=_FILTER, label="filtre hatası")
-    axis.set(xlabel="zaman [s]", ylabel="3B konum hatası [m]", title="hata (turuncu: veri kaybı)")
+    axis.set(ylabel="3B konum hatası [m]", title="hata (turuncu: veri kaybı)")
     if t.size:
         axis.set_xlim(t[0], t[-1])
     axis.set_yscale("symlog", linthresh=10.0)
     axis.set_ylim(bottom=0.0)
-    _legend(axis, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, frameon=False)
+    _legend(axis, loc="upper right", ncol=2)
+    axis.grid(alpha=0.3)
+
+
+def _plot_model_probabilities(axis: Axes, records: list[SampleRecord]) -> None:
+    """Filtrenin hangi hareket modeline ne kadar güvendiği (IMM model olasılıkları)."""
+    series = [(r.t, dict(r.model_probabilities)) for r in records if r.model_probabilities]
+    if series:
+        times = [t for t, _ in series]
+        for color, name in zip(_MODEL_COLORS, series[0][1], strict=False):
+            axis.plot(times, [probs[name] for _, probs in series], color=color, lw=1.4, label=name)
+        axis.set_xlim(records[0].t, records[-1].t)
+    axis.set(xlabel="zaman [s]", ylabel="model olasılığı", title="IMM: hangi hareket modeli baskın")
+    axis.set_ylim(0.0, 1.02)
+    _legend(axis, loc="upper center", bbox_to_anchor=(0.5, -0.3), ncol=4, frameon=False)
     axis.grid(alpha=0.3)

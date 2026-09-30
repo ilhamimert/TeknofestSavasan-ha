@@ -5,6 +5,7 @@ import pytest
 from common.config import StateEstConfig
 from state_est.evaluate import (
     DEFAULT_SCENARIOS,
+    SINGLE_MODEL_CONFIG,
     Scenario,
     format_reports,
     run_scenario,
@@ -54,11 +55,32 @@ def test_same_scenario_and_seed_reproduce_the_same_report():
     assert run_scenario(scenario) == run_scenario(scenario)
 
 
-def test_more_process_noise_reacts_faster_to_a_maneuvering_target():
-    scenario = Scenario("maneuver", ORBIT, NOISE_ONLY, duration_s=200.0, seed=5)
-    relaxed = run_scenario(scenario, StateEstConfig(process_noise_accel_mps2=0.05))
-    tuned = run_scenario(scenario, StateEstConfig(process_noise_accel_mps2=3.0))
-    assert tuned.filtered_rmse_m < relaxed.filtered_rmse_m
+def test_imm_does_not_lock_up_on_an_aggressive_maneuver_but_a_single_model_does():
+    scenario = next(s for s in DEFAULT_SCENARIOS if s.name == "orbit_aggressive")
+    imm = run_scenario(scenario)
+    single = run_scenario(scenario, SINGLE_MODEL_CONFIG)
+    assert imm.filtered_rmse_m < imm.raw_rmse_m
+    assert imm.false_rejections / imm.samples < 0.05
+    assert single.filtered_rmse_m > 1.5 * single.raw_rmse_m  # tek model ham veriden bile kötü
+    assert single.false_rejections > 10 * max(imm.false_rejections, 1)
+
+
+def test_imm_coasts_better_on_average_over_a_whole_racetrack_lap():
+    """Kayıp başlangıcı tur boyunca taranır: dönüş çıkışında IMM kötüleşir, ortalamada kazanır."""
+    race = next(s for s in DEFAULT_SCENARIOS if s.name == "race_all_faults").trajectory
+
+    def mean_coast_error(config: StateEstConfig | None) -> float:
+        errors = []
+        for start in range(30, 128, 7):
+            faults = dataclasses.replace(
+                NOISE_ONLY, scripted_dropouts=(TimeWindow(float(start), float(start) + 8.0),)
+            )
+            for seed in range(2):
+                scenario = Scenario("lap", race, faults, duration_s=start + 12.0, seed=seed)
+                errors.append(run_scenario(scenario, config).max_coast_error_m)
+        return sum(errors) / len(errors)
+
+    assert mean_coast_error(None) < 0.85 * mean_coast_error(SINGLE_MODEL_CONFIG)
 
 
 def test_default_scenarios_run_and_the_filter_improves_every_one():

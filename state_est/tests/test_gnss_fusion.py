@@ -7,6 +7,7 @@ from scipy.stats import chi2
 
 from common.config import StateEstConfig
 from state_est.gnss_fusion import FusionStatus, TargetGnssFilter
+from state_est.trajectories import OrbitTrajectory
 
 CONFIG = StateEstConfig()
 VELOCITY = np.array([15.0, 5.0, 0.0])
@@ -64,7 +65,8 @@ def test_estimate_extrapolates_along_velocity_and_inflates_covariance():
     later = kf.estimate(last + 5.0)
     assert now is not None
     assert later is not None
-    assert later.position_ned_m == pytest.approx(tuple(truth(last + 5.0)), abs=0.5)
+    # dönüş modellerinin küçük payı yüzünden tam sabit-hız ekstrapolasyonundan ~1 m sapabilir
+    assert later.position_ned_m == pytest.approx(tuple(truth(last + 5.0)), abs=2.0)
     assert later.age_s == pytest.approx(5.0)
     assert np.trace(later.covariance) > np.trace(now.covariance)
 
@@ -121,7 +123,7 @@ def test_persistent_offset_reinitializes_after_the_configured_number_of_rejectio
     estimate = kf.estimate(last + 3.0)
     assert estimate is not None
     assert estimate.position_ned_m == pytest.approx(tuple(truth(last + 3.0) + offset), abs=1e-9)
-    assert estimate.velocity_ned_mps == pytest.approx(tuple(VELOCITY), abs=0.1)  # hız korunur
+    assert estimate.velocity_ned_mps == pytest.approx(tuple(VELOCITY), abs=0.5)  # hız korunur
     assert np.diag(estimate.covariance)[3] == pytest.approx(config.initial_velocity_sigma_mps**2)
     assert FusionStatus.REINITIALIZED.value == "reinitialized"
     assert kf.update(last + 4.0, tuple(truth(last + 4.0) + offset)).status is FusionStatus.ACCEPTED
@@ -200,7 +202,7 @@ def _reference_filter(
     h = np.hstack([np.eye(3), np.zeros((3, 3))])
     x = np.r_[measurements[0], np.zeros(3)]
     p = np.diag(np.r_[np.diag(r), [config.initial_velocity_sigma_mps**2] * 3])
-    sigmas = [config.process_noise_accel_mps2] * 2 + [config.process_noise_vertical_accel_mps2]
+    sigmas = [config.quiet_accel_mps2] * 2 + [config.process_noise_vertical_accel_mps2]
     history = [x.copy()]
     for k in range(1, len(times)):
         dt = times[k] - times[k - 1]
@@ -219,9 +221,15 @@ def _reference_filter(
     return np.array(history)
 
 
-def test_matches_an_independent_reference_implementation():
+def test_single_model_configuration_matches_an_independent_kalman_implementation():
     rng = np.random.default_rng(5)
-    config = dataclasses.replace(CONFIG, gate_probability=1.0 - 1e-12)  # kapı fiilen kapalı
+    config = dataclasses.replace(
+        CONFIG,
+        gate_probability=1.0 - 1e-12,  # kapı fiilen kapalı
+        quiet_accel_mps2=3.0,
+        maneuver_accel_mps2=0.0,  # tek model: saf sabit hız filtresi
+        turn_rates_rps=(),
+    )
     times = np.cumsum(rng.uniform(0.3, 2.5, size=60))
     measurements = np.array([truth(t) + rng.normal(0.0, 6.0, size=3) for t in times])
     expected = _reference_filter(times, measurements, config)
@@ -235,11 +243,14 @@ def test_matches_an_independent_reference_implementation():
         assert actual == pytest.approx(expected[i], abs=1e-6)
 
 
-def test_filter_is_not_overconfident_on_model_consistent_data():
+CV_ONLY = dataclasses.replace(
+    CONFIG, quiet_accel_mps2=0.5, maneuver_accel_mps2=0.0, turn_rates_rps=()
+)
+
+
+@pytest.mark.parametrize("config", [CONFIG, CV_ONLY], ids=["imm", "cv_only"])
+def test_filter_is_not_overconfident_on_model_consistent_data(config):
     """NEES ortalaması durum boyutunu (6) belirgin aşmamalı; aşarsa filtre fazla güveniyordur."""
-    config = dataclasses.replace(
-        CONFIG, process_noise_accel_mps2=0.5, process_noise_vertical_accel_mps2=0.5
-    )
     rng = np.random.default_rng(9)
     sigma = np.array([config.measurement_noise_pos_m] * 2 + [config.measurement_noise_alt_m])
     nees = []
@@ -251,10 +262,8 @@ def test_filter_is_not_overconfident_on_model_consistent_data():
             estimate = kf.estimate(t)
             assert estimate is not None
             if i >= 10:
-                error = (
-                    np.r_[estimate.position_ned_m, estimate.velocity_ned_mps]
-                    - np.r_[truth(t), VELOCITY]
-                )
+                actual = np.r_[estimate.position_ned_m, estimate.velocity_ned_mps]
+                error = actual - np.r_[truth(t), VELOCITY]
                 nees.append(float(error @ np.linalg.solve(np.array(estimate.covariance), error)))
     assert np.mean(nees) < 6.0 * 1.2
 
@@ -286,3 +295,73 @@ def test_malformed_measurements_raise_instead_of_corrupting_the_state(timestamp,
     with pytest.raises(ValueError, match="sonlu"):
         kf.update(timestamp, position)
     assert not kf.is_initialized
+
+
+def _circular_truth(t: float) -> np.ndarray:
+    orbit = OrbitTrajectory((0.0, 0.0), 133.0, 20.0, 120.0)
+    return np.array(orbit.at(t).position_ned_m)
+
+
+def test_model_probabilities_are_reported_and_sum_to_one():
+    kf = TargetGnssFilter(CONFIG)
+    feed_clean(kf, 10)
+    estimate = kf.estimate(9.0)
+    assert estimate is not None
+    names = [name for name, _ in estimate.model_probabilities]
+    assert names == list(kf.model_names) == ["quiet", "maneuver", "turn+0.15", "turn-0.15"]
+    assert sum(p for _, p in estimate.model_probabilities) == pytest.approx(1.0)
+
+
+def test_quiet_model_dominates_on_straight_flight():
+    kf = TargetGnssFilter(CONFIG)
+    last = feed_clean(kf, 30)
+    estimate = kf.estimate(last)
+    assert estimate is not None
+    assert dict(estimate.model_probabilities)["quiet"] > 0.8
+
+
+def test_clockwise_turn_model_takes_over_on_a_circling_target():
+    rng = np.random.default_rng(2)
+    kf = TargetGnssFilter(CONFIG)
+    for i in range(40):
+        t = float(i)
+        kf.update(t, tuple(_circular_truth(t) + rng.normal(size=3) * 2.0))
+    estimate = kf.estimate(39.0)
+    assert estimate is not None
+    probabilities = dict(estimate.model_probabilities)
+    assert probabilities["turn+0.15"] > 0.5
+    assert probabilities["turn-0.15"] < 0.1
+
+
+def test_turn_models_make_coasting_through_a_turn_much_more_accurate():
+    def coast_error(config: StateEstConfig) -> float:
+        rng = np.random.default_rng(4)
+        kf = TargetGnssFilter(config)
+        for i in range(40):
+            t = float(i)
+            kf.update(t, tuple(_circular_truth(t) + rng.normal(size=3) * 3.0))
+        estimate = kf.estimate(47.0)  # 8 sn veri kaybı
+        assert estimate is not None
+        return float(np.linalg.norm(np.subtract(estimate.position_ned_m, _circular_truth(47.0))))
+
+    assert coast_error(CONFIG) < 0.5 * coast_error(CV_ONLY)
+
+
+def test_maneuver_model_keeps_the_filter_alive_when_the_target_turns_harder_than_expected():
+    """Tek sakin model sert manevrada ölçümleri 'aykırı' sayıp kilitlenir; IMM sayamaz."""
+    tight = OrbitTrajectory((0.0, 0.0), 60.0, 25.0, 120.0)  # merkezcil ivme ~10 m/s²
+    rng = np.random.default_rng(6)
+    sigma = np.array([5.0, 5.0, 8.0])
+    measurements = [
+        (float(t), np.array(tight.at(float(t)).position_ned_m) + rng.normal(size=3) * sigma)
+        for t in range(120)
+    ]
+
+    def rejections(config: StateEstConfig) -> int:
+        kf = TargetGnssFilter(config)
+        return sum(
+            kf.update(t, tuple(z)).status is FusionStatus.REJECTED_OUTLIER for t, z in measurements
+        )
+
+    assert rejections(CV_ONLY) > 10
+    assert rejections(CONFIG) <= 3

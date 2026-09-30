@@ -1,9 +1,10 @@
 import math
+from typing import Any
 
 import numpy as np
 import pytest
 
-from state_est.trajectories import OrbitTrajectory, StraightTrajectory
+from state_est.trajectories import OrbitTrajectory, RacetrackTrajectory, StraightTrajectory
 
 
 def _norm(vector) -> float:
@@ -74,3 +75,82 @@ def test_altitude_is_reported_as_negative_down():
 def test_invalid_orbit_parameters_are_rejected(kwargs):
     with pytest.raises(ValueError):
         OrbitTrajectory(center_ned_m=(0.0, 0.0), altitude_m=10.0, **kwargs)
+
+
+def _race(**overrides: Any) -> RacetrackTrajectory:
+    params: dict[str, Any] = {
+        "center_ned_m": (0.0, 0.0),
+        "straight_length_m": 600.0,
+        "turn_radius_m": 120.0,
+        "speed_mps": 20.0,
+        "altitude_m": 100.0,
+    }
+    return RacetrackTrajectory(**(params | overrides))
+
+
+def test_racetrack_lap_length_and_periodicity():
+    race = _race()
+    assert race.lap_length_m == pytest.approx(2 * 600.0 + 2 * math.pi * 120.0)
+    period = race.lap_length_m / 20.0
+    assert race.at(period + 3.7).position_ned_m == pytest.approx(
+        race.at(3.7).position_ned_m, abs=1e-6
+    )
+
+
+def test_racetrack_speed_is_constant_everywhere():
+    race = _race(heading_rad=0.7)
+    for t in np.linspace(0.0, 200.0, 97):
+        assert _norm(race.at(float(t)).velocity_ned_mps) == pytest.approx(20.0, abs=1e-9)
+
+
+def test_racetrack_path_is_continuous_and_velocity_matches_the_position_derivative():
+    race = _race(heading_rad=1.1)
+    eps = 1e-4
+    for t in np.linspace(0.0, 160.0, 161):  # düz hat ve dönüş birleşimlerini de kapsar
+        before, after = race.at(float(t) - eps), race.at(float(t) + eps)
+        numeric = (np.array(after.position_ned_m) - np.array(before.position_ned_m)) / (2 * eps)
+        assert numeric == pytest.approx(race.at(float(t)).velocity_ned_mps, abs=1e-3)
+
+
+def test_racetrack_has_centripetal_acceleration_only_in_the_turns():
+    race = _race()
+    eps = 1e-3
+
+    def acceleration(t: float) -> float:
+        v_before = np.array(race.at(t - eps).velocity_ned_mps)
+        v_after = np.array(race.at(t + eps).velocity_ned_mps)
+        return float(np.linalg.norm(v_after - v_before) / (2 * eps))
+
+    assert acceleration(10.0) == pytest.approx(0.0, abs=1e-6)  # 1. düz hat
+    turn_time = (600.0 + math.pi * 120.0 / 2) / 20.0  # 1. dönüşün ortası
+    assert acceleration(turn_time) == pytest.approx(20.0**2 / 120.0, rel=1e-3)
+
+
+def test_racetrack_starts_at_the_beginning_of_the_first_straight():
+    race = _race(center_ned_m=(50.0, -30.0))
+    state = race.at(0.0)
+    assert state.position_ned_m == pytest.approx((50.0 - 300.0, -30.0 - 120.0, -100.0))
+    assert state.velocity_ned_mps == pytest.approx((20.0, 0.0, 0.0))
+
+
+def test_counter_clockwise_racetrack_mirrors_the_clockwise_one():
+    clockwise, counter = _race(), _race(clockwise=False)
+    for t in (5.0, 40.0, 70.0, 120.0):
+        a, b = clockwise.at(t), counter.at(t)
+        assert b.position_ned_m[0] == pytest.approx(a.position_ned_m[0])
+        assert b.position_ned_m[1] == pytest.approx(-a.position_ned_m[1])
+        assert b.velocity_ned_mps[1] == pytest.approx(-a.velocity_ned_mps[1])
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"straight_length_m": -1.0},
+        {"turn_radius_m": 0.0},
+        {"speed_mps": -5.0},
+        {"speed_mps": math.nan},
+    ],
+)
+def test_invalid_racetrack_parameters_are_rejected(kwargs):
+    with pytest.raises(ValueError):
+        _race(**kwargs)

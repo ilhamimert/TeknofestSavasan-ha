@@ -3,6 +3,7 @@ yörüngeye karşı ölçer ve tablo basar.
 
     python -m state_est.evaluate                 # tüm varsayılan senaryolar, tablo
     python -m state_est.evaluate --plot runs/    # her senaryo için grafik de üretir
+    python -m state_est.evaluate --single-model  # karşılaştırma: tek sabit-hız modelli filtre
 
 Ölçütler (hepsi gerçek yörüngeye göre, 3B konum hatası):
 - raw_rmse_m: teslim edilen ham GNSS ölçümlerinin RMSE'si (sıçramalar dahil, yani "GNSS'e
@@ -30,9 +31,19 @@ from common.messages import Vec3
 from state_est.geo import LocalFrame
 from state_est.gnss_fusion import FusionStatus, TargetGnssFilter
 from state_est.gnss_sim import Fault, GnssFaultConfig, GnssFaultSimulator
-from state_est.trajectories import OrbitTrajectory, StraightTrajectory, Trajectory
+from state_est.trajectories import (
+    OrbitTrajectory,
+    RacetrackTrajectory,
+    StraightTrajectory,
+    Trajectory,
+)
 
 REFERENCE_ORIGIN = (39.9334, 32.8597, 850.0)  # simülasyon çerçevesinin orijini (Ankara civarı)
+
+# Karşılaştırma tabanı: IMM olmadan tek sabit-hız modeli (ilk sürümün varsayılanı).
+SINGLE_MODEL_CONFIG = StateEstConfig(
+    quiet_accel_mps2=3.0, maneuver_accel_mps2=0.0, turn_rates_rps=()
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +78,7 @@ class SampleRecord:
     measured_ned_m: Vec3 | None
     estimate_ned_m: Vec3 | None
     status: FusionStatus | None
+    model_probabilities: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +128,7 @@ def trace_scenario(scenario: Scenario, config: StateEstConfig | None = None) -> 
                 measured_ned_m=measured,
                 estimate_ned_m=None if estimate is None else estimate.position_ned_m,
                 status=status,
+                model_probabilities=() if estimate is None else estimate.model_probabilities,
             )
         )
     return records
@@ -183,6 +196,17 @@ def run_scenario(scenario: Scenario, config: StateEstConfig | None = None) -> Sc
 
 _ORBIT = OrbitTrajectory(center_ned_m=(0.0, 0.0), radius_m=150.0, speed_mps=20.0, altitude_m=120.0)
 _LINE = StraightTrajectory(start_ned_m=(-900.0, -600.0, -150.0), velocity_ned_mps=(15.0, 10.0, 0.0))
+_RACE = RacetrackTrajectory(
+    center_ned_m=(0.0, 0.0),
+    straight_length_m=600.0,
+    turn_radius_m=120.0,
+    speed_mps=20.0,
+    altitude_m=120.0,
+    heading_rad=0.4,
+)
+_TIGHT_ORBIT = OrbitTrajectory(  # merkezcil ivme ~10 m/s²: sert manevra
+    center_ned_m=(0.0, 0.0), radius_m=60.0, speed_mps=25.0, altitude_m=120.0
+)
 _NOISE_ONLY = GnssFaultConfig(jump_probability=0.0, dropout_start_probability=0.0)
 
 DEFAULT_SCENARIOS: tuple[Scenario, ...] = (
@@ -211,6 +235,8 @@ DEFAULT_SCENARIOS: tuple[Scenario, ...] = (
         seed=4,
     ),
     Scenario("line_all_faults", _LINE, GnssFaultConfig(), seed=5),
+    Scenario("race_all_faults", _RACE, GnssFaultConfig(), duration_s=300.0, seed=6),
+    Scenario("orbit_aggressive", _TIGHT_ORBIT, _NOISE_ONLY, seed=7),
 )
 
 
@@ -240,12 +266,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bozuk GNSS senaryolarında filtre doğrulaması")
     parser.add_argument("--plot", type=Path, default=None, help="grafiklerin yazılacağı klasör")
     parser.add_argument("--scenario", default=None, help="yalnızca bu adlı senaryo")
+    parser.add_argument(
+        "--single-model",
+        action="store_true",
+        help="IMM yerine tek sabit-hız modeli (karşılaştırma)",
+    )
     args = parser.parse_args(argv)
 
     scenarios = [s for s in DEFAULT_SCENARIOS if args.scenario in (None, s.name)]
     if not scenarios:
         parser.error(f"bilinmeyen senaryo: {args.scenario}")
-    traces = {s.name: trace_scenario(s) for s in scenarios}
+    config = SINGLE_MODEL_CONFIG if args.single_model else None
+    traces = {s.name: trace_scenario(s, config) for s in scenarios}
     print(format_reports([summarize(name, records) for name, records in traces.items()]))
     if args.plot is not None:
         from state_est.plotting import plot_trace  # matplotlib yalnız grafik istenince yüklenir

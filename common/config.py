@@ -8,6 +8,7 @@ Birim son ekleri: _px, _m, _mps, _s, _deg (derece sadece burada, mesajlar radyan
 from __future__ import annotations
 
 import dataclasses
+import math
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -77,27 +78,34 @@ class TrackingConfig:
 
 @dataclass(frozen=True, slots=True)
 class StateEstConfig:
-    """state_est: hedef GNSS'i için Kalman filtresi (yerel NED, sabit hız modeli).
+    """state_est: hedef GNSS'i için IMM (çoklu hareket modeli) Kalman filtresi, yerel NED.
+
+    Filtre birkaç hareket modelini yarıştırır: sakin düz uçuş, manevralı düz uçuş ve sabit hızla
+    dönüş (sağ/sol). Hangi modelin veriye uyduğunu olasılıklarla kendisi izler.
 
     Varsayılanlar simülasyonda ayarlandı (state_est.evaluate); gerçek GNSS verisi ve hedef
-    uçuş profili görülünce yeniden ayarlanmalı.
+    uçuş profili görülünce yeniden ayarlanmalı (bkz. state_est.replay).
     """
 
-    process_noise_accel_mps2: float = 3.0  # hedefin yatay ivme belirsizliği (1 sigma) [m/s²]
+    quiet_accel_mps2: float = 0.5  # sakin (düz) model: yatay ivme belirsizliği (1 sigma) [m/s²]
+    maneuver_accel_mps2: float = 8.0  # manevra modeli: geniş belirsizlik [m/s²]; 0 = model yok
+    turn_rates_rps: tuple[float, ...] = (0.15,)  # her değer için +ω ve -ω dönüş modeli; () = yok
+    turn_accel_mps2: float = 1.0  # dönüş modellerinin ivme belirsizliği [m/s²]
+    model_dwell_time_s: float = 12.0  # hedef bir modelde ortalama bu kadar kalır [s]
     process_noise_vertical_accel_mps2: float = 0.5  # dikey ivme belirsizliği [m/s²]
     measurement_noise_pos_m: float = 5.0  # GNSS yatay konum gürültüsü (1 sigma) [m]
     measurement_noise_alt_m: float = 8.0  # GNSS irtifa gürültüsü (1 sigma) [m]
     initial_velocity_sigma_mps: float = 15.0  # ilk ölçümde hız belirsizliği [m/s]
     gate_probability: float = 0.999  # innovation kapısı: bu olasılığın dışı aykırı sayılır
     max_consecutive_rejections: int = 3  # bu kadar art arda ret gelirse filtre yeniden başlar
-    max_prediction_age_s: float = (
-        10.0  # son kabul edilen ölçümden bu yana bu süre geçtiyse durum yok
-    )
+    max_prediction_age_s: float = 10.0  # son kabul edilen ölçümden sonra kestirimin geçerli süresi
     max_own_telemetry_age_s: float = 1.5  # bizim telemetri bundan eskiyse göreli konum üretilmez
 
     def __post_init__(self) -> None:
         positive = (
-            "process_noise_accel_mps2",
+            "quiet_accel_mps2",
+            "turn_accel_mps2",
+            "model_dwell_time_s",
             "process_noise_vertical_accel_mps2",
             "measurement_noise_pos_m",
             "measurement_noise_alt_m",
@@ -109,6 +117,14 @@ class StateEstConfig:
             value = getattr(self, name)
             if not value > 0.0:  # NaN de burada elenir
                 raise ValueError(f"state_est.{name} pozitif olmalı, gelen: {value}")
+        if not self.maneuver_accel_mps2 >= 0.0:
+            raise ValueError(
+                f"state_est.maneuver_accel_mps2 >= 0 olmalı: {self.maneuver_accel_mps2}"
+            )
+        if not all(rate > 0.0 and math.isfinite(rate) for rate in self.turn_rates_rps):
+            raise ValueError(
+                f"state_est.turn_rates_rps pozitif sayılar olmalı: {self.turn_rates_rps}"
+            )
         if not 0.0 < self.gate_probability < 1.0:
             raise ValueError(
                 f"state_est.gate_probability 0-1 arasında olmalı: {self.gate_probability}"
