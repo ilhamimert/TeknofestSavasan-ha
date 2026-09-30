@@ -77,11 +77,44 @@ class TrackingConfig:
 
 @dataclass(frozen=True, slots=True)
 class StateEstConfig:
-    """state_est (Kalman)."""
+    """state_est: hedef GNSS'i için Kalman filtresi (yerel NED, sabit hız modeli).
 
-    process_noise_accel_mps2: float = 2.0
-    measurement_noise_pos_m: float = 3.0
-    max_prediction_age_s: float = 1.0  # bu süreden uzun ölçüm gelmezse durum geçersiz
+    Varsayılanlar simülasyonda ayarlandı (state_est.evaluate); gerçek GNSS verisi ve hedef
+    uçuş profili görülünce yeniden ayarlanmalı.
+    """
+
+    process_noise_accel_mps2: float = 3.0  # hedefin yatay ivme belirsizliği (1 sigma) [m/s²]
+    process_noise_vertical_accel_mps2: float = 0.5  # dikey ivme belirsizliği [m/s²]
+    measurement_noise_pos_m: float = 5.0  # GNSS yatay konum gürültüsü (1 sigma) [m]
+    measurement_noise_alt_m: float = 8.0  # GNSS irtifa gürültüsü (1 sigma) [m]
+    initial_velocity_sigma_mps: float = 15.0  # ilk ölçümde hız belirsizliği [m/s]
+    gate_probability: float = 0.999  # innovation kapısı: bu olasılığın dışı aykırı sayılır
+    max_consecutive_rejections: int = 3  # bu kadar art arda ret gelirse filtre yeniden başlar
+    max_prediction_age_s: float = (
+        10.0  # son kabul edilen ölçümden bu yana bu süre geçtiyse durum yok
+    )
+    max_own_telemetry_age_s: float = 1.5  # bizim telemetri bundan eskiyse göreli konum üretilmez
+
+    def __post_init__(self) -> None:
+        positive = (
+            "process_noise_accel_mps2",
+            "process_noise_vertical_accel_mps2",
+            "measurement_noise_pos_m",
+            "measurement_noise_alt_m",
+            "initial_velocity_sigma_mps",
+            "max_prediction_age_s",
+            "max_own_telemetry_age_s",
+        )
+        for name in positive:
+            value = getattr(self, name)
+            if not value > 0.0:  # NaN de burada elenir
+                raise ValueError(f"state_est.{name} pozitif olmalı, gelen: {value}")
+        if not 0.0 < self.gate_probability < 1.0:
+            raise ValueError(
+                f"state_est.gate_probability 0-1 arasında olmalı: {self.gate_probability}"
+            )
+        if self.max_consecutive_rejections < 1:
+            raise ValueError("state_est.max_consecutive_rejections >= 1 olmalı")
 
 
 @dataclass(frozen=True, slots=True)

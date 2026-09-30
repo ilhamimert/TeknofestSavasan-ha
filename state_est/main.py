@@ -1,27 +1,20 @@
-"""Kalman filtresi ve GNSS füzyonu — iskelet (Hafta 1). Sahibi doldurur."""
+"""Durum kestirimi (hedef GNSS'i için Kalman füzyonu).
+
+Kütüphane girişi: `StateEstimator` (bkz. estimator.py). Bu dosya komut satırı demosudur:
+
+    python -m state_est.main          # bozuk GNSS senaryolarında filtre doğrulama tablosu
+"""
 
 from __future__ import annotations
 
-from common.messages import OwnTelemetry, TargetGnss, TargetState, Track
+from state_est import evaluate
+from state_est.estimator import StateEstimator
 
-
-def update(
-    tracks: list[Track],
-    target_gnss: TargetGnss | None = None,
-    own: OwnTelemetry | None = None,
-) -> TargetState | None:
-    """Hedef durumunu kestirir; hedef yoksa None.
-
-    tracks: görüntüden gelen izler. target_gnss: bozuk hedef GNSS'i (yoksa/kayıpsa None).
-    own: bizim drone telemetrisi. Görsel takip başladıktan sonra hedef konumu için
-    GNSS'e güvenilmemeli (şartname 6.1).
-    """
-    return None
+__all__ = ["StateEstimator", "main"]
 
 
 def main() -> int:
-    print("[state_est] iskelet çalışıyor (henüz işlev yok).")
-    return 0
+    return evaluate.main([])
 
 
 if __name__ == "__main__":

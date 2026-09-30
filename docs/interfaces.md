@@ -103,11 +103,11 @@ Komutun drone'a hangi formatta gideceği (CRSF) haberleşme dokümanı gelince `
 `load_config("dosya.toml")` ya da `SAVASAN_CONFIG` ortam değişkeniyle TOML üzerinden ezilir; bilinmeyen anahtar hata verir.
 Dosyada açılar derece (`_deg`), mesajlarda radyandır.
 
-## Modül giriş noktaları (iskelet)
+## Modül giriş noktaları
 
 | Modül | İmza |
 |---|---|
 | `yolo_data.main` | `detect(frame, timestamp) -> list[Detection]` |
 | `tracking.main` | `update(detections) -> list[Track]` |
-| `state_est.main` | `update(tracks, target_gnss=None, own=None) -> TargetState \| None` |
+| `state_est.estimator.StateEstimator` | `update(tracks, target_gnss=None, own=None) -> TargetState \| None` (durumlu sınıf; ayrıntı `state_est/README.md`) |
 | `guidance.main` | `compute(state) -> GuidanceCommand \| None` |

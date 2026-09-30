@@ -35,3 +35,22 @@ def test_env_var_selects_file(tmp_path, monkeypatch):
     file.write_text("[guidance]\nkp = 2.5\n", encoding="utf-8")
     monkeypatch.setenv(CONFIG_ENV_VAR, str(file))
     assert load_config().guidance.kp == 2.5
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("measurement_noise_pos_m", 0.0),
+        ("process_noise_accel_mps2", -1.0),
+        ("gate_probability", 1.0),
+        ("gate_probability", 0.0),
+        ("max_consecutive_rejections", 0),
+        ("max_prediction_age_s", float("nan")),
+    ],
+)
+def test_state_est_config_rejects_invalid_values(tmp_path, key, value):
+    file = tmp_path / "c.toml"
+    text = "nan" if value != value else value
+    file.write_text(f"[state_est]\n{key} = {text}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="state_est"):
+        load_config(file)

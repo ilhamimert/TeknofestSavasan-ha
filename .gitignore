@@ -25,3 +25,8 @@ runs/
 .vscode/
 *.swp
 .DS_Store
+
+# Kapsam raporları
+.coverage
+htmlcov/
+coverage.xml
