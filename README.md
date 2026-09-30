@@ -37,6 +37,19 @@ ruff check . && ruff format --check . && mypy && pytest --cov   # PR öncesi hep
 
 Araç ayarları `pyproject.toml`'da (ruff, mypy strict, coverage eşiği %80).
 
+Aynı kontroller her push'ta GitHub Actions ile Ubuntu 22.04'te de çalışır (`.github/workflows/ci.yml`).
+
+Yararlı araçlar:
+
+| Komut | Ne yapar |
+|---|---|
+| `python -m common.env_check` | ortamı ve YOLO çıkarımını doğrular |
+| `python -m state_est.evaluate [--plot runs/]` | bozuk GNSS senaryolarında filtre doğrulaması (tablo, grafik) |
+| `python -m state_est.replay kayit.csv` | gerçek GNSS kaydını filtreden geçirir, tutarlılık raporu ve ayar önerisi verir |
+| `python -m yki.main` | YKİ arayüzü (şimdilik sahte veriyle) |
+
+Şartnamedeki video/kod teslim maddelerinin durumu: [docs/video-ve-kod-rehberi.md](docs/video-ve-kod-rehberi.md).
+
 Sorun çıkarsa: [docs/setup.md](docs/setup.md) (CPU/CUDA farkı, `filterpy`/NumPy notu).
 
 ## Git kuralları
