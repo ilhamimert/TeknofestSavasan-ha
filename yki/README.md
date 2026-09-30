@@ -2,22 +2,32 @@
 
 > **Sahibi:** _(isim yazılacak)_
 
-Operatör arayüzü ve diğer modüllerin çıktılarını birleştiren entegrasyon katmanı.
+Operatör arayüzü ve diğer modüllerin çıktılarını birleştiren katman. Şimdilik sahte veriyle çalışıyor.
 
 ## Girdi
-Diğer modüllerin çıktıları: `Track`, `TargetState`, `GuidanceCommand` (bkz. `common/messages.py`).
+`Track`, `TargetState`, `GuidanceCommand` (bkz. `common/messages.py`). Video/kamera karesi.
 
 ## Çıktı
-Ekranda görselleştirme; sistem durumu/log.
+Ekranda kare + izler + durum yazısı.
+
+## Dosyalar
+- `main.py`: OpenCV penceresi ve ana döngü. `q` veya `ESC` ile çıkılır.
+- `integration.py`: **diğer modüllerin bağlanacağı yer.** `get_tracks`, `get_target_state`,
+  `get_guidance_command` şu an sahte veri üretiyor; modüller hazır oldukça gövdeleri gerçek çağrılarla değişecek.
+  `FrameSource` kare kaynağı: `yki.video_source` boşsa sentetik gökyüzü, doluysa video dosyası ya da kamera indeksi.
+- `overlay.py`: kutu ve yazı çizimi (kareyi değiştirmez, kopya döndürür).
 
 ## Çalıştırma
 ```bash
-python -m yki.main
-pytest yki/tests
+python -m yki.main                             # sahte veriyle pencere
+python -m yki.main --frames 30 --no-window     # pencere açmadan deneme
+python -m yki.main --config config.local.toml  # video_source vb. için
+pytest yki
 ```
 
-## Durum / Yapılacaklar
-_(sahibi tarafından doldurulacak)_
+## Kararlar
+- Arayüz olarak OpenCV penceresi seçildi (Tkinter'dan hafif, kare çizmek için doğrudan). Gerekirse sonra değişir.
+- `integration.py` fonksiyon imzaları diğer modül imzalarıyla aynı mantıkta; bkz. `docs/interfaces.md`.
 
-## Notlar ve Kararlar
+## Yapılacaklar
 _(sahibi tarafından doldurulacak)_
