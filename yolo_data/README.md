@@ -8,11 +8,24 @@ Kare üzerinde hedef (X-UAV Talon EPO) tespiti ve eğitim veri seti hazırlığ�
 | | |
 |---|---|
 | Girdi | Kamera karesi (`numpy.ndarray`, BGR, HxWx3) |
-| Çıktı | `list[Detection]` (bkz. `common/messages.py`); `detect()` şimdilik iskelet |
+| Çıktı | `list[Detection]` (bkz. `common/messages.py`), güvene göre azalan sırada |
+
+```python
+from common.config import load_config
+from yolo_data.detector import Detector
+
+detector = Detector(load_config().detection)  # model dosyası yoksa FileNotFoundError
+detector.warmup()  # ilk çağrının gecikmesini baştan al
+detections = detector.detect(frame, timestamp)
+```
+Kutular piksel cinsindendir ve kare sınırına kırpılır; tamamen dışarıda kalan kutu atılır. Kare `HxWx3 uint8` değilse `ValueError` verir.
 
 ## Dosyalar
 | Dosya | Görev |
 |---|---|
+| `detector.py` | Çalışma zamanı tespiti: `Detector` (Ultralytics'i sarar, `Detection` döndürür) |
+| `train.py` | Eğitim: veri setini önce doğrular, eğitir, `best.pt` + `best.json` yazar |
+| `evaluation.py` | Değerlendirme: hedef boyutuna göre recall, yanlış alarm, gecikme, bozulma taraması |
 | `prepare.py` | Komut satırı: video → kare (`extract`), etiket doğrulama (`check`), sızıntısız bölme ve `data.yaml` (`split`) |
 | `frames.py` | Videodan kare çıkarma (bulanık ve tekrar eden kareleri eler) |
 | `dataset.py` | YOLO etiket ayrıştırma/doğrulama, veri seti istatistiği, sızıntısız bölme, `data.yaml` |
@@ -69,6 +82,27 @@ python -m yolo_data.augment --dataset yolo_data/data/dataset --target 2000 --cle
 - **Küçült-yapıştır**: hedef küçültülüp karenin başka yerine konur (uzak hedef taklidi), eski yeri silinir; kutu içeriği takip eder (testle doğrulanır). Bütün sahneyi küçültmek yerine bunu seçtik: o "resim içinde resim" görünümü ve keskin bir sınır bırakıp detektöre yapay ipucu verir. Sınır: kırpma çevresinde çok hafif bir iz ve eski yerde silik bir leke kalabilir (sonraki gürültü/bulanıklıkla maskelenir); yalnızca tek hedefli karelere uygulanır.
 - Ultralytics eğitimde mozaik, ölçek, HSV, çevirme gibi kendi augmentation'ını zaten uygular; buradaki asıl değer analog bozulmalardır.
 
+**7. Eğitim.** GPU'lu bir ortamda (Colab/Kaggle, bkz. [docs/egitim-colab.md](../docs/egitim-colab.md)):
+```bash
+python -m yolo_data.train --data yolo_data/data/dataset/data.yaml --model yolo11s.pt --epochs 100
+```
+- Eğitimden **önce** `data.yaml` ile train/val doğrulanır: etiket hatası, boş val, `nc` ile sınıf adı sayısı uyuşmazlığı hata verir ve eğitim başlamaz (bozuk etiketle saatlerce GPU yakmamak için).
+- `--device auto`: GPU varsa `0`, yoksa CPU (uyarı verir). `--batch -1` otomatik batch seçer.
+- Çıktı `runs/train/<ad>/weights/best.pt`; ayrıca `model/best.pt` ve yanında `model/best.json` (temel model, epoch, sınıflar, veri sayıları, metrikler, kütüphane sürümleri, git commit). Var olan `model/best.pt` ezilmez, `best.<zaman>.pt` olarak yedeklenir. Kopyalamayı `--no-export` kapatır.
+- Model boyutu (n/s) ve `imgsz` (480/640) için aynı veriyle birkaç eğitim yapıp aşağıdaki değerlendirmeyle karşılaştırın; seçimi küçük hedef recall'u ve hız belirler, genel mAP değil.
+
+**8. Değerlendirme.** Yarışmada mAP'ten çok şunlar önemli, araç bunları verir:
+```bash
+python -m yolo_data.evaluation --model model/best.pt --dataset yolo_data/data/dataset            # test bölmesi
+python -m yolo_data.evaluation --model model/best.pt --dataset yolo_data/data/dataset --robustness
+```
+- precision / recall / F1 (IoU ≥ 0,5) ve **hedef boyutuna göre recall** (kutu genişliği / görüntü genişliği: `<%2`, `%2-5`, `%5-10`, `>%10`). Kilit için hedef kare genişliğinin en az %5'ini kaplamalı; tespit başarısı bu eşik civarında çökerse uzak hedef kaybedilir.
+- **Hedefsiz görüntülerde yanlış alarm**: bulut, gökyüzü, kuş karesinde kutu çıkıyorsa yanlış kilit riski vardır.
+- Kare başına **gecikme** (ortalama, p95) ve buna karşılık gelen FPS.
+- `--robustness`: aynı kareleri kar, bulanıklık, satır gürültüsü, JPEG ve "analog karma" ile bozup yeniden ölçer. Temiz veride iyi, bozulmada çöken model analog görüntüde de çöker. Aynı `--seed` aynı bozulmayı üretir.
+
+Not: test bölmesini model/eşik seçimi için kullanmayın; seçimi val'de yapın, test'e son kontrol için bir kez bakın. Test kümesi küçükse (800 görüntünün %10'u ≈ 80) recall'daki birkaç puanlık farklar gürültüdür.
+
 Veri setleri `yolo_data/data/` altında durur ve Git'e girmez.
 
 ## Model seçimi ve hız (CPU)
@@ -92,5 +126,6 @@ Analog video ~25 FPS geliyor; CPU'da hiçbir seçenek her kareyi işleyemiyor. S
 - Uzak hedefler çok küçük kalır (kaba hesap: hedef kare genişliğinin %5'ini ~16 m'de kaplar); büyük `imgsz` küçük hedefi iyileştirir ama hızı düşürür. Bu ödünleşim de ölçülmeli.
 
 ## Sıradaki işler
-- Eğitim ve değerlendirme betikleri (GPU'lu ortamda: Colab/Kaggle), `best.pt` → `model/`
-- `detect()` gerçekleme ve takipçiyle entegrasyon
+- Gerçek veriyle eğitim (GPU'lu ortamda) ve model/`imgsz` karşılaştırması; `best.pt` → `model/`
+- Takipçiyle entegrasyon: yavaş dedektör ayrı iş parçacığında, hızlı takipçi her karede
+- OpenVINO/ONNX dışa aktarma ile CPU hız denemesi
