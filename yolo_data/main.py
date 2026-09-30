@@ -1,5 +1,17 @@
-"""YOLO Tespit ve Veri Seti — iskelet (Hafta 1). Sahibi doldurur."""
+"""YOLO tespit ve veri seti — iskelet (Hafta 1). Sahibi doldurur."""
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from common.messages import Detection
+
+if TYPE_CHECKING:
+    import numpy as np
+
+
+def detect(frame: np.ndarray, timestamp: float) -> list[Detection]:
+    """BGR kare (HxWx3) üzerinde tespit yapar. `timestamp` karenin yakalanma zamanıdır."""
+    return []
 
 
 def main() -> int:

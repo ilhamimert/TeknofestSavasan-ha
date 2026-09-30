@@ -1,5 +1,12 @@
-"""ByteTrack Takip — iskelet (Hafta 1). Sahibi doldurur."""
+"""ByteTrack takip — iskelet (Hafta 1). Sahibi doldurur."""
 from __future__ import annotations
+
+from common.messages import Detection, Track
+
+
+def update(detections: list[Detection]) -> list[Track]:
+    """Bir karenin tespitlerini kimlikli izlere bağlar."""
+    return []
 
 
 def main() -> int:

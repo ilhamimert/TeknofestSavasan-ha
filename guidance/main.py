@@ -1,5 +1,12 @@
-"""PID ve Güdüm — iskelet (Hafta 1). Sahibi doldurur."""
+"""PID ve güdüm — iskelet (Hafta 1). Sahibi doldurur."""
 from __future__ import annotations
+
+from common.messages import GuidanceCommand, TargetState
+
+
+def compute(state: TargetState | None) -> GuidanceCommand | None:
+    """Hedef durumundan güdüm komutu üretir; hedef yoksa `None`."""
+    return None
 
 
 def main() -> int:
