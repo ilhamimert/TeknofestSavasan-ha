@@ -12,28 +12,39 @@ import time
 import cv2
 import numpy as np
 
-from common.config import YkiConfig
-from common.messages import GuidanceCommand, TargetState, Track
+from common.config import CameraConfig, YkiConfig
+from common.messages import (
+    GuidanceCommand,
+    LockStatus,
+    MissionPhase,
+    TargetState,
+    Track,
+)
 
-FRAME_SIZE = (720, 1280)  # sentetik kare (yükseklik, genişlik)
+FrameShape = tuple[int, int]  # (yükseklik, genişlik)
 
 
 class FrameSource:
     """Video dosyası ya da kamera; kaynak boşsa sentetik gökyüzü karesi üretir."""
 
-    def __init__(self, cfg: YkiConfig) -> None:
+    def __init__(self, yki_cfg: YkiConfig, camera_cfg: CameraConfig) -> None:
+        self.shape: FrameShape = (camera_cfg.height_px, camera_cfg.width_px)
         self._capture = None
-        if cfg.video_source:
-            source = int(cfg.video_source) if cfg.video_source.isdigit() else cfg.video_source
+        if yki_cfg.video_source:
+            source = int(yki_cfg.video_source) if yki_cfg.video_source.isdigit() else yki_cfg.video_source
             self._capture = cv2.VideoCapture(source)
             if not self._capture.isOpened():
-                raise RuntimeError(f"Video kaynağı açılamadı: {cfg.video_source!r}")
+                raise RuntimeError(f"Video kaynağı açılamadı: {yki_cfg.video_source!r}")
+            self.shape = (
+                int(self._capture.get(cv2.CAP_PROP_FRAME_HEIGHT)) or self.shape[0],
+                int(self._capture.get(cv2.CAP_PROP_FRAME_WIDTH)) or self.shape[1],
+            )
 
     def read(self) -> tuple[np.ndarray, float] | None:
         """(BGR kare, yakalanma zamanı) döndürür; video bittiyse None."""
         timestamp = time.time()
         if self._capture is None:
-            return _synthetic_frame(), timestamp
+            return _synthetic_frame(self.shape), timestamp
         ok, frame = self._capture.read()
         return (frame, timestamp) if ok else None
 
@@ -42,9 +53,8 @@ class FrameSource:
             self._capture.release()
 
 
-def _synthetic_frame() -> np.ndarray:
-    height, width = FRAME_SIZE
-    # yukarıdan aşağı açılan mavi gökyüzü degradesi
+def _synthetic_frame(shape: FrameShape) -> np.ndarray:
+    height, width = shape
     sky = np.linspace(230, 140, height)[:, None]  # float, uint8'de taşmasın
     frame = np.empty((height, width, 3), dtype=np.uint8)
     frame[..., 0] = sky
@@ -53,38 +63,52 @@ def _synthetic_frame() -> np.ndarray:
     return frame
 
 
-def get_tracks(timestamp: float) -> list[Track]:
+def get_tracks(timestamp: float, shape: FrameShape) -> list[Track]:
     """SAHTE: tracking.update çıktısı yerine iki hareketli kutu."""
-    height, width = FRAME_SIZE
+    height, width = shape
     tracks = []
-    for track_id, (phase, box_w, box_h) in enumerate([(0.0, 90, 40), (2.1, 50, 24)], start=1):
-        cx = width / 2 + 350 * math.cos(timestamp * 0.6 + phase)
-        cy = height / 2 + 150 * math.sin(timestamp * 0.9 + phase)
-        bbox = (cx - box_w / 2, cy - box_h / 2, cx + box_w / 2, cy + box_h / 2)
-        tracks.append(Track(track_id, bbox, conf=0.9 - 0.2 * track_id / 2, class_id=0, timestamp=timestamp))
+    for track_id, (phase, box_w, box_h) in enumerate([(0.0, 0.16, 0.08), (2.1, 0.09, 0.05)], start=1):
+        cx = width / 2 + 0.28 * width * math.cos(timestamp * 0.6 + phase)
+        cy = height / 2 + 0.2 * height * math.sin(timestamp * 0.9 + phase)
+        w, h = box_w * width, box_h * height
+        bbox = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+        tracks.append(Track(track_id, bbox, conf=0.9 - 0.1 * track_id, class_id=0, timestamp=timestamp))
     return tracks
 
 
-def get_target_state(tracks: list[Track]) -> TargetState | None:
+def get_lock_status(tracks: list[Track], timestamp: float) -> LockStatus:
+    """SAHTE: ilk iz varsa kilitli say. Gerçek kilit kuralları tracking tarafında olacak."""
+    if not tracks:
+        return LockStatus(is_locked=False, timestamp=timestamp)
+    return LockStatus(True, timestamp, rect=tracks[0].bbox, track_id=tracks[0].track_id)
+
+
+def get_target_state(tracks: list[Track], shape: FrameShape) -> TargetState | None:
     """SAHTE: state_est.update çıktısı yerine ilk izden uydurulmuş bir durum."""
     if not tracks:
         return None
     first = tracks[0]
     cx, cy = first.center_px
-    height, width = FRAME_SIZE
+    height, width = shape
     position = (120.0, (cx - width / 2) / 10, (cy - height / 2) / 10)
     return TargetState(position, (-5.0, 0.0, 0.0), first.timestamp, track_id=first.track_id)
 
 
-def get_guidance_command(state: TargetState | None) -> GuidanceCommand | None:
+def get_guidance_command(state: TargetState | None, timestamp: float) -> GuidanceCommand | None:
     """SAHTE: guidance.compute çıktısı yerine hedefe göre orantılı bir komut."""
     if state is None:
         return None
     _, east, down = state.position_ned_m
-    return GuidanceCommand.attitude(
-        timestamp=state.timestamp,
+    return GuidanceCommand(
+        timestamp=timestamp,
         roll_rad=max(-0.5, min(0.5, east / 100)),
         pitch_rad=max(-0.3, min(0.3, -down / 100)),
-        yaw_rad=0.0,
+        yaw_rate_rps=0.0,
         throttle=0.6,
+        phase=MissionPhase.TRACK_VISUAL,
     )
+
+
+def get_server_time_ms() -> int:
+    """SAHTE: yarışma sunucusunun saati (ms). Gerçekte hakem sunucusundan senkronlanacak."""
+    return int(time.time() * 1000)

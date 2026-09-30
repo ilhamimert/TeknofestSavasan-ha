@@ -57,8 +57,15 @@ Konsolda `PYTHONIOENCODING=utf-8` ayarlamak işe yarar. Sorun çıkarsa projeyi 
 ### `.venv` taşınamaz
 Sanal ortam klasörü kopyalanınca çalışmaz; her makinede yeniden kurun.
 
+### H264 kaydı ve OpenCV
+`pip install opencv-python` ile gelen OpenCV çoğu zaman H264 (`avc1`) yazamaz (Windows'ta `openh264` DLL'i eksik olur),
+`yki/recorder.py` bu durumda `mp4v`'ye düşüp uyarı verir. Şartname H264 mp4 istiyor; çözüm yolları `docs/sartname-notlari.md`'de.
+
+### `pymavlink`
+Drone kumandası CRSF/ELRS üzerinden; MAVLink kullanılacağı kesin değil. Haberleşme dokümanı gelene kadar pakette kalıyor.
+
 ## Doğrulama kaydı
 
 Bu kurulum, temiz ikinci bir venv'de `pip install -r requirements.txt` ile sıfırdan denendi:
-`pip check` temiz, `pytest` 30 test geçti, `env_check` tüm paketleri ve çıkarımı doğruladı
+`pip check` temiz, `pytest` geçti, `env_check` tüm paketleri ve çıkarımı doğruladı
 (Windows 11, Python 3.11.9, CPU).

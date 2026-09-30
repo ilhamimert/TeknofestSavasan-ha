@@ -1,4 +1,4 @@
-# savasan-iha
+# TeknofestSavasan-ha
 
 TEKNOFEST 2027 **Savaşan İHA** yarışması için yazılım yığını: **tespit → takip → durum kestirimi → güdüm**.
 İHA'yı organizasyon sağlıyor; biz yalnızca yazılımı geliştiriyoruz. Hedef: Ocak 2027'ye kadar simülasyonda çalışan uçtan uca sistem.
@@ -13,14 +13,14 @@ TEKNOFEST 2027 **Savaşan İHA** yarışması için yazılım yığını: **tesp
 | `state_est/` | Kalman filtresi, GNSS füzyonu | Kişi 4 |
 | `guidance/` | PID ve güdüm | Kişi 5 |
 | `common/` | **Ortak sözleşme**: mesajlar, ayarlar, ortam kontrolü | Herkes (değişiklik = ekip kararı) |
-| `docs/` | Kurulum, arayüz tablosu | Herkes |
+| `docs/` | Kurulum, arayüz tablosu, [şartname notları](docs/sartname-notlari.md) | Herkes |
 
-Veri akışı: `Kare → Detection → Track → TargetState → GuidanceCommand` (ayrıntı: [docs/interfaces.md](docs/interfaces.md)).
+Veri akışı: `Kare → Detection → Track → TargetState → GuidanceCommand` (+ `LockStatus`, `TargetGnss`, `OwnTelemetry`) (ayrıntı: [docs/interfaces.md](docs/interfaces.md)).
 
 ## Kurulum (Python 3.11)
 
 ```bash
-git clone https://github.com/<kullanici>/savasan-iha.git && cd savasan-iha
+git clone https://github.com/ilhamimert/TeknofestSavasan-ha.git && cd TeknofestSavasan-ha
 py -3.11 -m venv .venv && .venv\Scripts\activate      # Linux/macOS: python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m common.env_check                            # ortamı doğrula, çıktıyı ekiple karşılaştır

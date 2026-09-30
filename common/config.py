@@ -18,12 +18,32 @@ CONFIG_ENV_VAR = "SAVASAN_CONFIG"
 
 @dataclass(frozen=True, slots=True)
 class CameraConfig:
-    """Kamera. Gerçek kamera netleşince güncellenecek."""
+    """Analog FPV kamera (1500 TVL, 125 derece FOV, öne 25 derece yukarı eğimli).
 
-    width_px: int = 1280
-    height_px: int = 720
-    fps: float = 30.0
-    hfov_deg: float = 90.0  # yatay görüş açısı [derece]
+    Yakalama kartından gelen gerçek çözünürlük ve FPS test edilince güncellenecek;
+    şartnameye göre görüntü oranı 4:3, 5:4 ya da 16:9 olmalı.
+    """
+
+    width_px: int = 640
+    height_px: int = 480
+    fps: float = 25.0
+    fov_deg: float = 125.0  # şartname sadece "125 derece FOV" diyor, yatay mı çapraz mı belli değil
+    tilt_up_deg: float = 25.0  # kameranın gövdeye göre yukarı eğimi
+
+
+@dataclass(frozen=True, slots=True)
+class LockConfig:
+    """Kilitlenme kuralları (şartname 6.1.4). Eşikler şartname değeri ya da önerilen güvenli değer."""
+
+    min_target_fraction: float = 0.06  # şartname 0.05, %6+ öneriliyor (tolerans payı)
+    strike_area_h_fraction: float = 0.50  # vuruş alanı: ekran genişliğinin ortadaki %50'si
+    strike_area_v_fraction: float = 0.80  # ekran yüksekliğinin ortadaki %80'i
+    min_box_coverage: float = 0.90  # dörtgen hedefin en az %90'ını içermeli
+    window_s: float = 10.0  # değerlendirme penceresi
+    required_lock_s: float = 5.0  # pencerede toplam kilit süresi
+    frame_loss_tolerance_s: float = 0.2  # 5 sn'lik kilitte izin verilen eksik/hatalı kare süresi
+    rect_color_bgr: tuple[int, int, int] = (0, 0, 255)  # #FF0000 (BGR)
+    rect_thickness_px: int = 2  # en fazla 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,17 +85,18 @@ class GuidanceConfig:
     kp: float = 1.0
     ki: float = 0.0
     kd: float = 0.0
-    max_roll_deg: float = 45.0
-    max_pitch_deg: float = 20.0
-    max_speed_mps: float = 20.0
+    max_roll_deg: float = 45.0  # donanım limiti 60
+    max_pitch_deg: float = 30.0  # donanım limiti 60
+    max_yaw_rate_dps: float = 90.0  # [derece/s]
 
 
 @dataclass(frozen=True, slots=True)
-class MavlinkConfig:
-    """Uçak/simülasyon bağlantısı (pymavlink)."""
+class CommsConfig:
+    """Yarışma sunucusu ve drone bağlantısı. Haberleşme dokümanı yayınlanınca doldurulacak."""
 
-    connection_string: str = "udpin:0.0.0.0:14550"
-    heartbeat_timeout_s: float = 5.0
+    server_rate_hz: float = 2.0  # sunucuya telemetri/kilit paketi hızı, şartname: 1-5 Hz
+    server_host: str = ""
+    server_port: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +106,9 @@ class YkiConfig:
     window_name: str = "Savasan IHA - YKI"
     video_source: str = ""  # "" = sentetik kare; dosya yolu veya kamera indeksi ("0")
     max_display_fps: float = 30.0
+    record_dir: str = ""  # doluysa değerlendirme videosu buraya yazılır
+    match_no: int = 1  # video adı için müsabaka numarası
+    team_name: str = "Takim"  # video adı için, ASCII olmalı
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +120,8 @@ class Config:
     tracking: TrackingConfig = field(default_factory=TrackingConfig)
     state_est: StateEstConfig = field(default_factory=StateEstConfig)
     guidance: GuidanceConfig = field(default_factory=GuidanceConfig)
-    mavlink: MavlinkConfig = field(default_factory=MavlinkConfig)
+    lock: LockConfig = field(default_factory=LockConfig)
+    comms: CommsConfig = field(default_factory=CommsConfig)
     yki: YkiConfig = field(default_factory=YkiConfig)
 
 

@@ -134,59 +134,111 @@ class TargetState:
         return math.dist((0.0, 0.0, 0.0), self.position_ned_m)
 
 
-class CommandMode(str, Enum):
-    ATTITUDE = "attitude"
-    VELOCITY = "velocity"
+class MissionPhase(str, Enum):
+    """Görev akışı (şartname 6.1). Video ve telemetride hangi aşamada olunduğu görünmeli."""
+
+    IDLE = "idle"
+    SEARCH_GNSS = "search_gnss"  # bozuk hedef GNSS'iyle hedef bölgesine gidiş
+    TRACK_VISUAL = "track_visual"  # görüntüyle takip, hedef konumu için GNSS kullanılmaz
+    ENGAGE = "engage"  # angajman
+
+
+@dataclass(frozen=True, slots=True)
+class TargetGnss:
+    """Sunucudan gelen hedef İHA GNSS ölçümü. Kasıtlı bozuk: sıçrama, gürültü, kayıp olabilir.
+
+    Kayıp paket mesaj olarak gelmez (hiç mesaj yok). Pakette hız vektörü yok, sadece skaler hız.
+    timestamp: ölçümün geldiği an [s, UNIX epoch].
+    """
+
+    lat_deg: float
+    lon_deg: float
+    alt_m: float
+    speed_mps: float
+    timestamp: float
+
+    def __post_init__(self) -> None:
+        if not -90.0 <= self.lat_deg <= 90.0:
+            raise ValueError(f"lat_deg -90..90 olmalı, gelen: {self.lat_deg}")
+        if not -180.0 <= self.lon_deg <= 180.0:
+            raise ValueError(f"lon_deg -180..180 olmalı, gelen: {self.lon_deg}")
+        for name in ("alt_m", "speed_mps", "timestamp"):
+            _check_finite(name, getattr(self, name))
+
+
+@dataclass(frozen=True, slots=True)
+class OwnTelemetry:
+    """Bizim drone'un telemetrisi (GPS, yer hızı, duruş). Bizim GNSS'imiz bozulmuyor.
+
+    Telemetri hızı TX'teki telemetry ratio'ya bağlı (yaklaşık 3-50 Hz), sabit varsayma.
+    """
+
+    lat_deg: float
+    lon_deg: float
+    alt_m: float
+    groundspeed_mps: float
+    roll_rad: float
+    pitch_rad: float
+    yaw_rad: float
+    timestamp: float
+
+    def __post_init__(self) -> None:
+        if not -90.0 <= self.lat_deg <= 90.0:
+            raise ValueError(f"lat_deg -90..90 olmalı, gelen: {self.lat_deg}")
+        if not -180.0 <= self.lon_deg <= 180.0:
+            raise ValueError(f"lon_deg -180..180 olmalı, gelen: {self.lon_deg}")
+        for name in ("alt_m", "groundspeed_mps", "roll_rad", "pitch_rad", "yaw_rad", "timestamp"):
+            _check_finite(name, getattr(self, name))
+
+
+@dataclass(frozen=True, slots=True)
+class LockStatus:
+    """Kilitlenme durumu (şartname 6.1.4). Sunucuya bildirilen ve videoda çizilen dörtgen.
+
+    rect: kilitlenme dörtgeni (x1, y1, x2, y2) [px]; is_locked ise zorunlu.
+    Hedef kaplama, %5 boyut, vuruş alanı gibi eşiklerin kontrolü tracking/yki tarafında yapılır,
+    değerler common/config.py'deki LockConfig'te.
+    """
+
+    is_locked: bool
+    timestamp: float
+    rect: BBox | None = None
+    track_id: int | None = None
+
+    def __post_init__(self) -> None:
+        _check_finite("timestamp", self.timestamp)
+        if self.is_locked and self.rect is None:
+            raise ValueError("is_locked iken rect gerekli")
+        if self.rect is not None:
+            _check_bbox(self.rect)
+
+
+MAX_ANGLE_RAD = math.radians(60.0)  # Angle modda yatış/dikilme limiti (drone bilgilendirme dokümanı)
 
 
 @dataclass(frozen=True, slots=True)
 class GuidanceCommand:
-    """guidance -> yki / uçak.
+    """guidance -> yki / uçak. Drone Angle modda uçuyor: roll/pitch açı, yaw ise hız girilir.
 
-    ATTITUDE modunda roll_rad, pitch_rad, yaw_rad (heading) ve throttle (0-1) dolu olmalı.
-    VELOCITY modunda vn_mps, ve_mps, vd_mps (NED, vd aşağı +) dolu olmalı.
-    Oluşturmak için attitude() / velocity() kısayolları var.
+    roll_rad: hedef yatış, sağ kanat aşağı +.
+    pitch_rad: hedef dikilme, burun yukarı +.
+    yaw_rate_rps: yaw hızı [rad/s], saat yönü +.
+    throttle: gaz, 0-1.
+    phase: o an hangi görev aşamasında üretildi.
+    Roll/pitch en fazla 60 derece olabilir; guidance daha dar limitlerle (config) kırpmalı.
     """
 
-    mode: CommandMode
     timestamp: float
-    roll_rad: float | None = None
-    pitch_rad: float | None = None
-    yaw_rad: float | None = None
-    throttle: float | None = None
-    vn_mps: float | None = None
-    ve_mps: float | None = None
-    vd_mps: float | None = None
+    roll_rad: float
+    pitch_rad: float
+    yaw_rate_rps: float
+    throttle: float
+    phase: MissionPhase = MissionPhase.IDLE
 
     def __post_init__(self) -> None:
-        if self.mode is CommandMode.ATTITUDE:
-            needed = ("roll_rad", "pitch_rad", "yaw_rad", "throttle")
-        else:
-            needed = ("vn_mps", "ve_mps", "vd_mps")
-        missing = [name for name in needed if getattr(self, name) is None]
-        if missing:
-            raise ValueError(f"{self.mode.value} modunda eksik alan: {missing}")
-        _check_finite("timestamp", self.timestamp)
-        for name in needed:
+        for name in ("timestamp", "roll_rad", "pitch_rad", "yaw_rate_rps", "throttle"):
             _check_finite(name, getattr(self, name))
-        if self.throttle is not None and not 0.0 <= self.throttle <= 1.0:
+        if abs(self.roll_rad) > MAX_ANGLE_RAD or abs(self.pitch_rad) > MAX_ANGLE_RAD:
+            raise ValueError("roll/pitch 60 dereceyi aşamaz")
+        if not 0.0 <= self.throttle <= 1.0:
             raise ValueError(f"throttle 0-1 arasında olmalı, gelen: {self.throttle}")
-
-    @classmethod
-    def attitude(
-        cls, *, timestamp: float, roll_rad: float, pitch_rad: float, yaw_rad: float, throttle: float
-    ) -> GuidanceCommand:
-        return cls(
-            CommandMode.ATTITUDE,
-            timestamp,
-            roll_rad=roll_rad,
-            pitch_rad=pitch_rad,
-            yaw_rad=yaw_rad,
-            throttle=throttle,
-        )
-
-    @classmethod
-    def velocity(
-        cls, *, timestamp: float, vn_mps: float, ve_mps: float, vd_mps: float
-    ) -> GuidanceCommand:
-        return cls(CommandMode.VELOCITY, timestamp, vn_mps=vn_mps, ve_mps=ve_mps, vd_mps=vd_mps)
