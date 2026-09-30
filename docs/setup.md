@@ -57,9 +57,9 @@ Konsolda `PYTHONIOENCODING=utf-8` ayarlamak işe yarar. Sorun çıkarsa projeyi 
 ### `.venv` taşınamaz
 Sanal ortam klasörü kopyalanınca çalışmaz; her makinede yeniden kurun.
 
-### H264 kaydı ve OpenCV
-`pip install opencv-python` ile gelen OpenCV çoğu zaman H264 (`avc1`) yazamaz (Windows'ta `openh264` DLL'i eksik olur),
-`yki/recorder.py` bu durumda `mp4v`'ye düşüp uyarı verir. Şartname H264 mp4 istiyor; çözüm yolları `docs/sartname-notlari.md`'de.
+### H264 kaydı
+pip'teki OpenCV H264 (`avc1`) yazamaz (OpenH264 DLL'i eksik). Kayıt için `imageio-ffmpeg` kullanılıyor, `requirements.txt` içinde;
+ayrıca bir şey kurmanız gerekmez. Ayrıntı: `docs/sartname-notlari.md`.
 
 ### `pymavlink`
 Drone kumandası CRSF/ELRS üzerinden; MAVLink kullanılacağı kesin değil. Haberleşme dokümanı gelene kadar pakette kalıyor.

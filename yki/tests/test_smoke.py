@@ -70,3 +70,36 @@ def test_recorder_writes_a_file(tmp_path):
         rec.write(np.zeros((*SHAPE, 3), dtype=np.uint8))
     rec.close()
     assert path.stat().st_size > 0
+
+
+def test_recorder_output_is_h264_and_readable_by_opencv(tmp_path):
+    import subprocess
+
+    import cv2
+    import imageio_ffmpeg
+
+    path = tmp_path / "out.mp4"
+    rec = recorder.VideoRecorder(path, 25.0, (SHAPE[1], SHAPE[0]))
+    for _ in range(10):
+        rec.write(np.full((*SHAPE, 3), 128, dtype=np.uint8))
+    rec.close()
+
+    info = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(path)], capture_output=True, text=True)
+    assert "Video: h264" in info.stderr
+    capture = cv2.VideoCapture(str(path))
+    ok, frame = capture.read()
+    capture.release()
+    assert ok and frame.shape == (*SHAPE, 3)
+
+
+def test_recorder_rejects_odd_size_and_wrong_frame(tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError):
+        recorder.VideoRecorder(tmp_path / "a.mp4", 25.0, (641, 480))
+    rec = recorder.VideoRecorder(tmp_path / "b.mp4", 25.0, (SHAPE[1], SHAPE[0]))
+    try:
+        with pytest.raises(ValueError):
+            rec.write(np.zeros((10, 10, 3), dtype=np.uint8))
+    finally:
+        rec.close()

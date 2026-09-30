@@ -2,6 +2,7 @@
 
 TEKNOFEST 2027 **Savaşan İHA** yarışması için yazılım yığını: **tespit → takip → durum kestirimi → güdüm**.
 İHA'yı organizasyon sağlıyor; biz yalnızca yazılımı geliştiriyoruz. Hedef: Ocak 2027'ye kadar simülasyonda çalışan uçtan uca sistem.
+Kurallar için **2026 şartnamesi (v1.2)** temel alınıyor; 2027 sürümünde büyük fark çıkarsa güncellenecek ([notlar](docs/sartname-notlari.md)).
 
 ## Klasör yapısı
 

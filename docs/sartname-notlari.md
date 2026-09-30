@@ -43,9 +43,10 @@ H264 mp4, OpenCV 4.5 ve ffplay ile açılmalı, ad `MusabakaNo_TakimAdi_gg_aa_yy
 Uygulama: `yki/recorder.py` ve `yki/overlay.py`. Operatör ekranı ile kayıt karesi ayrı tutuluyor, kayıt karesine
 yalnızca kilit dörtgeni ve saat çiziliyor.
 
-**Bilinen sorun:** pip'teki `opencv-python` bu ortamda H264 yazamıyor (`openh264` DLL'i yok), kayıt `mp4v`'ye düşüyor.
-Yarışma öncesi çözülmeli: OpenH264 DLL'ini OpenCV'nin bulacağı yere koymak ya da ham kareleri `ffmpeg`'e pipe etmek.
-Sonra çıkan dosya OpenCV 4.5 ve ffplay ile denenmeli.
+**Çözüm:** pip'teki OpenCV'nin kendi yazıcısı H264 için Cisco'nun OpenH264 DLL'ine ihtiyaç duyuyor ve paketle gelmiyor.
+Bu yüzden `imageio-ffmpeg` paketinin getirdiği ffmpeg (libx264) kullanılıyor; kareler ona pipe ediliyor (`yki/recorder.py`).
+Ek kurulum yok, `pip install -r requirements.txt` yeterli. Testte çıktının `h264` olduğu ve OpenCV ile okunduğu doğrulanıyor.
+Henüz denenmeyenler: OpenCV 4.5 ile açılma (bizde 5.0.0.93 kurulu) ve `ffplay`; yarışma öncesi bu iki araçla bir örnek dosya açılmalı.
 
 ## Menzil tahmini (kaba)
 

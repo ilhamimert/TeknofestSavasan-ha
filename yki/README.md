@@ -35,4 +35,4 @@ _(sahibi tarafından doldurulacak)_
 ## Şartnameden notlar
 - `recorder.py` değerlendirme videosunu yazar: kayıt karesine sadece kırmızı kilit dörtgeni ve sunucu saati çizilir,
   operatör ekranındaki izler/yazılar kayda girmez. Kayıt için `yki.record_dir` ayarını doldurun.
-- pip'teki OpenCV bu makinede H264 yazamıyor, `mp4v`'ye düşüyor; ayrıntı `docs/sartname-notlari.md`.
+- H264 için imageio-ffmpeg (libx264) kullanılıyor; OpenCV'nin kendi yazıcısı H264 yazamıyor. Ayrıntı `docs/sartname-notlari.md`.
