@@ -63,6 +63,7 @@ class DetectionConfig:
     imgsz_px: int = 640
     device: str = "cpu"  # "cpu" | "cuda:0"
     target_class_ids: tuple[int, ...] = (0,)
+    class_names: tuple[str, ...] = ("talon",)  # sınıf sırası etiketleme aracındakiyle aynı olmalı
 
 
 @dataclass(frozen=True, slots=True)

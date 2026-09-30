@@ -35,7 +35,7 @@ explicit_package_bases = true
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["filterpy.*", "imageio_ffmpeg", "ultralytics.*", "scipy.*"]
+module = ["filterpy.*", "imageio_ffmpeg", "ultralytics.*", "scipy.*", "yaml", "PIL.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
