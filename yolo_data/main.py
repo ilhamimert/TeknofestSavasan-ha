@@ -1,22 +1,23 @@
-"""YOLO tespit ve veri seti — iskelet (Hafta 1). Sahibi doldurur."""
+"""YOLO tespit ve veri seti: komut özeti.
+
+Kütüphane girişi: `yolo_data.detector.Detector` (çalışma zamanı tespiti).
+Veri seti ve eğitim araçları komut satırından çalışır (ayrıntı: yolo_data/README.md):
+
+    python -m yolo_data.prepare extract|check|split   # video -> kare, etiket doğrulama, bölme
+    python -m yolo_data.augment                       # train bölmesine augmentation
+    python -m yolo_data.train                         # eğitim (veri doğrulamalı), best.pt -> model/
+    python -m yolo_data.evaluation                    # boyut kovalı recall, hız, dayanıklılık
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from yolo_data.detector import Detector
 
-from common.messages import Detection
-
-if TYPE_CHECKING:
-    import numpy as np
-
-
-def detect(frame: np.ndarray, timestamp: float) -> list[Detection]:
-    """BGR kare (HxWx3) üzerinde tespit yapar. `timestamp` karenin yakalanma zamanıdır."""
-    return []
+__all__ = ["Detector", "main"]
 
 
 def main() -> int:
-    print("[yolo_data] iskelet çalışıyor (henüz işlev yok).")
+    print(__doc__)
     return 0
 
 

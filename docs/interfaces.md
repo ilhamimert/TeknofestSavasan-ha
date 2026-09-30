@@ -107,7 +107,7 @@ Dosyada açılar derece (`_deg`), mesajlarda radyandır.
 
 | Modül | İmza |
 |---|---|
-| `yolo_data.main` | `detect(frame, timestamp) -> list[Detection]` |
+| `yolo_data.detector.Detector` | `Detector(config.detection).detect(frame, timestamp) -> list[Detection]` (piksel kutuları, güvene göre azalan; `warmup()` ilk çağrı gecikmesini alır) |
 | `tracking.main` | `update(detections) -> list[Track]` |
 | `state_est.estimator.StateEstimator` | `update(tracks, target_gnss=None, own=None) -> TargetState \| None` (durumlu sınıf; ayrıntı `state_est/README.md`) |
 | `guidance.main` | `compute(state) -> GuidanceCommand \| None` |
