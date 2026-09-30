@@ -47,6 +47,7 @@ Yararlı araçlar:
 | `python -m state_est.evaluate [--plot runs/]` | bozuk GNSS senaryolarında filtre doğrulaması (tablo, grafik) |
 | `python -m state_est.replay kayit.csv` | gerçek GNSS kaydını filtreden geçirir, tutarlılık raporu ve ayar önerisi verir |
 | `python -m yolo_data.prepare extract/check/split` | veri seti: videodan kare, etiket doğrulama, sızıntısız bölme ([yolo_data/README.md](yolo_data/README.md)) |
+| `python -m yolo_data.augment` | train bölmesine augmentation (analog bozulmalar, küçült-yapıştır), `--preview` ile önizleme |
 | `python -m yki.main` | YKİ arayüzü (şimdilik sahte veriyle) |
 
 Şartnamedeki video/kod teslim maddelerinin durumu: [docs/video-ve-kod-rehberi.md](docs/video-ve-kod-rehberi.md).

@@ -16,6 +16,7 @@ Kare üzerinde hedef (X-UAV Talon EPO) tespiti ve eğitim veri seti hazırlığ�
 | `prepare.py` | Komut satırı: video → kare (`extract`), etiket doğrulama (`check`), sızıntısız bölme ve `data.yaml` (`split`) |
 | `frames.py` | Videodan kare çıkarma (bulanık ve tekrar eden kareleri eler) |
 | `dataset.py` | YOLO etiket ayrıştırma/doğrulama, veri seti istatistiği, sızıntısız bölme, `data.yaml` |
+| `augment.py`, `augment_ops.py` | Train bölmesine augmentation: analog video bozulmaları, küçült-yapıştır (uzak hedef), önizleme |
 | `images.py` | Türkçe karakterli yollarda güvenli görüntü okuma/yazma (OpenCV'nin `imread`/`imwrite`'ı `Masaüstü` gibi yollarda sessizce başarısız olabilir) |
 
 ## Veri seti iş akışı
@@ -57,6 +58,17 @@ python -m yolo_data.prepare split --images yolo_data/data/raw --out yolo_data/da
 ```
 `--unlabeled-as-negative` yalnızca hedefsiz kareleri etiketlemeden bıraktığınızda kullanın; aksi halde etiketlemeyi unuttuğunuz kareler sessizce negatife dönerdi (bu yüzden varsayılan kapalı). Bölme birden çok grup gerektirir: çok az video/görsel varsa val boş kalır ve araç hata verir.
 
+**6. Augmentation (yalnız train bölmesine).** Önce önizlemeye bakın, sonra üretin:
+```bash
+python -m yolo_data.augment --dataset yolo_data/data/dataset --preview onizleme.jpg   # orijinal | augmentation, kutular yeşil
+python -m yolo_data.augment --dataset yolo_data/data/dataset --target 2000            # veri seti toplamı 2000 olana kadar
+python -m yolo_data.augment --dataset yolo_data/data/dataset --target 2000 --clean    # önceki üretimi silip yeniden
+```
+- Yalnızca **train**'e yeni görüntü eklenir (`<ad>_aug01.jpg`); val/test dokunulmaz, yoksa değerlendirme sahte olur. Üretilen klasör yeniden bölünmemeli.
+- Analog FPV bozulmaları (Ultralytics'in kendi augmentation'ında yok): kar gürültüsü, satır çizgileri, satır kayması, renk taşması, sinyal kopması bantları, JPEG artefaktı; ayrıca bulanıklık, parlaklık/kontrast, yatay çevirme.
+- **Küçült-yapıştır**: hedef küçültülüp karenin başka yerine konur (uzak hedef taklidi), eski yeri silinir; kutu içeriği takip eder (testle doğrulanır). Bütün sahneyi küçültmek yerine bunu seçtik: o "resim içinde resim" görünümü ve keskin bir sınır bırakıp detektöre yapay ipucu verir. Sınır: kırpma çevresinde çok hafif bir iz ve eski yerde silik bir leke kalabilir (sonraki gürültü/bulanıklıkla maskelenir); yalnızca tek hedefli karelere uygulanır.
+- Ultralytics eğitimde mozaik, ölçek, HSV, çevirme gibi kendi augmentation'ını zaten uygular; buradaki asıl değer analog bozulmalardır.
+
 Veri setleri `yolo_data/data/` altında durur ve Git'e girmez.
 
 ## Model seçimi ve hız (CPU)
@@ -80,6 +92,5 @@ Analog video ~25 FPS geliyor; CPU'da hiçbir seçenek her kareyi işleyemiyor. S
 - Uzak hedefler çok küçük kalır (kaba hesap: hedef kare genişliğinin %5'ini ~16 m'de kaplar); büyük `imgsz` küçük hedefi iyileştirir ama hızı düşürür. Bu ödünleşim de ölçülmeli.
 
 ## Sıradaki işler
-- Augmentation (analog gürültü, bulanıklık, parlaklık/kontrast, yatay çevirme; kutular dönüştürülür)
 - Eğitim ve değerlendirme betikleri (GPU'lu ortamda: Colab/Kaggle), `best.pt` → `model/`
 - `detect()` gerçekleme ve takipçiyle entegrasyon
