@@ -1,0 +1,44 @@
+# savasan-iha
+
+TEKNOFEST 2027 **Savaşan İHA** yarışması için yazılım yığını: **tespit → takip → durum kestirimi → güdüm**.
+İHA'yı organizasyon sağlıyor; biz yalnızca yazılımı geliştiriyoruz. Hedef: Ocak 2027'ye kadar simülasyonda çalışan uçtan uca sistem.
+
+## Klasör yapısı
+
+| Klasör | İçerik | Sahibi |
+|---|---|---|
+| `yki/` | YKİ arayüzü, sistem entegrasyonu | Kişi 1 |
+| `yolo_data/` | YOLO tespit, veri seti | Kişi 2 |
+| `tracking/` | ByteTrack takip | Kişi 3 |
+| `state_est/` | Kalman filtresi, GNSS füzyonu | Kişi 4 |
+| `guidance/` | PID ve güdüm | Kişi 5 |
+| `common/` | **Ortak sözleşme**: mesajlar, ayarlar, ortam kontrolü | Herkes (değişiklik = ekip kararı) |
+| `docs/` | Kurulum, arayüz tablosu | Herkes |
+
+Veri akışı: `Kare → Detection → Track → TargetState → GuidanceCommand` (ayrıntı: [docs/interfaces.md](docs/interfaces.md)).
+
+## Kurulum (Python 3.11)
+
+```bash
+git clone https://github.com/<kullanici>/savasan-iha.git && cd savasan-iha
+py -3.11 -m venv .venv && .venv\Scripts\activate      # Linux/macOS: python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m common.env_check                            # ortamı doğrula, çıktıyı ekiple karşılaştır
+pytest                                                # tüm smoke testler
+```
+
+Sorun çıkarsa: [docs/setup.md](docs/setup.md) (CPU/CUDA farkı, `filterpy`/NumPy notu).
+
+## Git kuralları
+
+- **`main` korumalıdır: doğrudan push yok, her değişiklik Pull Request ile girer** ve en az 1 kişi onaylar.
+- Branch adı: `modül/özellik` — örn. `tracking/bytetrack-baseline`, `yki/video-overlay`, `common/track-covariance`.
+- `common/` değişiklikleri tüm ekibi etkiler: PR'da herkesi etiketle, `docs/interfaces.md`'yi de güncelle.
+- Ayrıntılar: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Varsayılan kararlar (değiştirmek istersen PR aç)
+
+- Arayüz: **OpenCV penceresi** (Tkinter'dan hafif, video karesi çizmek için doğal seçim).
+- Mesajlar: `frozen` dataclass (değişmez), zaman damgası = saniye cinsinden UNIX epoch (`time.time()`).
+- Ayarlar: `common/config.py` içinde varsayılanlar; isteğe bağlı TOML ile ezilir.
+- `main` için PR zorunluluğu şu an **kural olarak** yazılı; GitHub branch protection ayarı repo sahibi tarafından ayrıca açılmalıdır (private repoda plana bağlı).

@@ -1,0 +1,27 @@
+# Ortam
+.venv/
+.venv*/
+venv/
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Model ağırlıkları
+*.pt
+*.onnx
+
+# Veri setleri ve çıktılar
+datasets/
+dataset/
+yolo_data/datasets/
+yolo_data/dataset/
+yolo_data/data/
+runs/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
