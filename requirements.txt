@@ -29,7 +29,7 @@ numpy==2.4.6
 nvidia-ml-py==13.615.71
 opencv-python==5.0.0.93
 packaging==26.3
-pillow==12.3.0
+pillow==13.0.0
 pluggy==1.6.0
 polars==1.44.2
 polars-runtime-32==1.44.2
